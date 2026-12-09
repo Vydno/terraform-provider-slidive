@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shop platform — production</title>
+  <link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+  <header class="hud">
+    <nav id="crumbs" aria-label="Levels"></nav>
+    <div class="hint">click a block to zoom in &middot; <kbd>i</kbd> details &middot; <kbd>Esc</kbd> zoom out &middot; <kbd>L</kbd> legend</div>
+  </header>
+  <main id="viewport"></main>
+  <section id="caption" aria-live="polite"></section>
+  <section id="legend" class="hidden" aria-label="Legend"></section>
+  <aside id="panel" aria-label="Component details"></aside>
+  <!-- classic scripts (not modules) so the site also works when opened from file:// -->
+  <script src="spec.js"></script>
+  <script src="viewer.js"></script>
+</body>
+</html>

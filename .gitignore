@@ -1,0 +1,9 @@
+# local build / terraform artefacts
+/bin/
+/.mirror/
+/dev.tfrc
+example/.terraform/
+example/.terraform.lock.hcl
+example/terraform.tfstate*
+example/tfplan
+example/site/

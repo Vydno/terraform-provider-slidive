@@ -1,0 +1,5 @@
+[
+  {"match": ["type:acme_go_package"],  "service": "Go package",  "kind": "service"},
+  {"match": ["type:acme_grpc_client"], "service": "gRPC client", "kind": "external"},
+  {"match": ["aws:kafka:cluster", "type:aws_msk_cluster"], "service": "Kafka (MSK)"}
+]
