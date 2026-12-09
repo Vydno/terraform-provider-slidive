@@ -15,7 +15,10 @@
   }
 
   // ------------------------------------------------------------ constants
-  var CARD_W = 224, CARD_H = 140, GAP_X = 116, GAP_Y = 104, PAD = 84, TILT = 32;
+  var CARD_W = 224, CARD_H = 140, GAP_X = 116, GAP_Y = 104, PAD = 84;
+  // Canvas tilt in degrees: layout.tilt, else diagram_bundle.tilt, else 32. 0 = top-down.
+  var DEFAULT_TILT = SPEC.tilt != null ? SPEC.tilt : 32;
+  var topDown = false;   // viewer toggle (T): force every level flat
   var GP = 26;   // group frame padding (sides, bottom)
   var GT = 48;   // group frame padding on top (room for the label)
   var SEP = 40;  // minimum space between frames of neighbouring cells
@@ -400,6 +403,11 @@
     return { scene: scene, rig: rig, plane: plane, geom: g, layout: layout };
   }
 
+  function tiltOf(v) {
+    if (topDown) return 0;
+    return v.layout.tilt != null ? v.layout.tilt : DEFAULT_TILT;
+  }
+
   function slotOf(v, id) { return v.plane.querySelector('.slot[data-id="' + CSS.escape(id) + '"]'); }
 
   // ------------------------------------------------------------- camera
@@ -408,8 +416,8 @@
     v.plane.classList.toggle('no-anim', !animate);
     v.plane.style.transform = 'rotateX(' + rx + 'deg) scale(' + s + ') translate(' + tx + 'px,' + ty + 'px)';
   }
-  function fit(g) {
-    var tilt = Math.cos(TILT * Math.PI / 180);
+  function fit(v) {
+    var g = v.geom, tilt = Math.cos(tiltOf(v) * Math.PI / 180);
     return Math.min(viewport.clientWidth * 0.92 / g.W, (innerHeight - 170) / (g.H * tilt), 1.35);
   }
   // The legend sits top-right; keep the drawing out from under it.
@@ -420,13 +428,17 @@
     var w = show && innerWidth > 640 ? legend.offsetWidth + 30 : 0;
     viewport.style.right = w + 'px';
   }
-  function rest(v, animate) { setT(v, TILT, fit(v.geom), 0, 0, animate); }
+  function rest(v, animate) {
+    v.scene.classList.toggle('flat', tiltOf(v) === 0);
+    if (tiltOf(v) === 0) v.rig.style.transform = '';
+    setT(v, tiltOf(v), fit(v), 0, 0, animate);
+  }
   function focus(v, id, animate) {
     var g = v.geom, r = g.rects[id];
     var s = Math.max(innerWidth / r.w, innerHeight / r.h) * 1.04;  // cover the whole screen (legend hidden meanwhile)
     setT(v, 0, s, -(r.x + r.w / 2 - g.W / 2), -(r.y + r.h / 2 - g.H / 2), animate);
   }
-  function shrunk(v, animate) { setT(v, 0, fit(v.geom) * 0.28, 0, 0, animate); }
+  function shrunk(v, animate) { setT(v, 0, fit(v) * 0.28, 0, 0, animate); }
   function hideHud() { caption.classList.add('hidden'); legend.classList.add('hidden'); }
 
   // ---------------------------------------------------------- transitions
@@ -629,6 +641,11 @@
   // -------------------------------------------------------------- events
   window.addEventListener('hashchange', sync);
   window.addEventListener('keydown', function (e) {
+    if ((e.key === 't' || e.key === 'T') && !busy && view) {
+      topDown = !topDown;
+      rest(view, true);
+      return;
+    }
     if ((e.key === 'l' || e.key === 'L') && !busy && !e.target.closest('input, textarea')) {
       legendOn = !legendOn;
       reserveLegend();
@@ -646,7 +663,7 @@
   window.addEventListener('resize', function () { if (!busy && view) rest(view, false); });
   // subtle parallax for depth
   window.addEventListener('mousemove', function (e) {
-    if (busy || reduceMotion || !view) return;
+    if (busy || reduceMotion || !view || tiltOf(view) === 0) return;  // no parallax in top-down view
     var nx = e.clientX / innerWidth - 0.5, ny = e.clientY / innerHeight - 0.5;
     view.rig.style.transform = 'rotateY(' + (nx * 5).toFixed(2) + 'deg) rotateX(' + (-ny * 3).toFixed(2) + 'deg)';
   });

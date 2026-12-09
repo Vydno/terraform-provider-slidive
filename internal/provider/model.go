@@ -65,6 +65,16 @@ type Layout struct {
 	Groups      []Group     `json:"groups"`
 	Relations   []Relation  `json:"relations"`
 	Style       *Style      `json:"style,omitempty"`
+	Tilt        *float64    `json:"tilt,omitempty"` // degrees; 0 = straight top-down view
+}
+
+const maxTilt = 75
+
+func validTilt(t *float64) error {
+	if t != nil && (*t < 0 || *t > maxTilt) {
+		return fmt.Errorf("tilt %v must be between 0 (top-down) and %d degrees", *t, maxTilt)
+	}
+	return nil
 }
 
 var (
@@ -197,6 +207,9 @@ type groupGeo struct {
 
 func (l *Layout) validate() error {
 	if err := validSlug("id", l.ID); err != nil {
+		return err
+	}
+	if err := validTilt(l.Tilt); err != nil {
 		return err
 	}
 	if len(l.Components) == 0 && len(l.Groups) == 0 {

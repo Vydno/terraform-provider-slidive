@@ -12,23 +12,27 @@ import (
 const maxDepth = 32
 
 type siteDoc struct {
-	Version   int     `json:"version"`
-	Title     string  `json:"title"`
-	Generator string  `json:"generator"`
-	Root      *Layout `json:"root"`
+	Version   int      `json:"version"`
+	Title     string   `json:"title"`
+	Generator string   `json:"generator"`
+	Tilt      *float64 `json:"tilt,omitempty"` // default for layouts without their own tilt
+	Root      *Layout  `json:"root"`
 }
 
 // BuildSite returns the static site: the embedded viewer (versioned together
 // with the provider) plus the diagram spec. spec.js is what the viewer loads
 // (works from file://); spec.json is the same data for other tools.
-func BuildSite(title string, root *Layout) (map[string]string, error) {
+func BuildSite(title string, tilt *float64, root *Layout) (map[string]string, error) {
+	if err := validTilt(tilt); err != nil {
+		return nil, err
+	}
 	if err := walk(root, 0); err != nil {
 		return nil, err
 	}
 	if title == "" {
 		title = root.Title
 	}
-	doc := siteDoc{Version: 1, Title: title, Generator: "terraform-provider-diagram", Root: root}
+	doc := siteDoc{Version: 1, Title: title, Generator: "terraform-provider-diagram", Tilt: tilt, Root: root}
 
 	compact, err := json.Marshal(doc) // escapes <, >, & — safe inside a script
 	if err != nil {

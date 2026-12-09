@@ -33,13 +33,33 @@ open example/site/index.html          # macOS; Linux: xdg-open
 | `diagram_component` | блок на схемі | `id`, `ref`/`type` (автовизначення), `title`, `kind`, `cloud`, `service`, `description` (mini-markdown), `meta`, `x`/`y` (цілі, сітка), `detail` = layout наступного рівня, `style` |
 | `diagram_group` | контейнер-власник блоків, може бути вкладеним | `id`, `ref`/`type`, `title`, `kind`, `cloud`, `service`, `exposure`, `components`, `groups` (вкладені), `boundary` (блоки на межі), `meta`, `style` |
 | `diagram_relation` | стрілка між блоками **або групами** одного layout | `from`, `to`, `label`, `kind`, `bidirectional`, `style` |
-| `diagram_layout` | один рівень / «слайд» | `id`, `title`, `description`, `components` (поза групами), `groups` (верхній рівень), `relations`, `style` |
+| `diagram_layout` | один рівень / «слайд» | `id`, `title`, `description`, `components` (поза групами), `groups` (верхній рівень), `relations`, `style`, `tilt` |
 | `diagram_style` | CSS-декларації для картки, рамки групи, layout або лінії | `name`, `css` (inline або `file("x.css")`) |
-| `diagram_bundle` | збирає сайт | `root` → `files` (map шлях ⇒ вміст) |
+| `diagram_bundle` | збирає сайт | `root`, `title`, `tilt` → `files` (map шлях ⇒ вміст) |
 
 Кожен data source повертає `spec`, тобто JSON у типізованому конверті, який
 передається далі: `components = [data.diagram_component.api.spec]`. Якщо передати
 spec не того типу, буде зрозуміла помилка.
+
+### Нахил полотна (`tilt`)
+
+Кут нахилу задається в градусах: від `0` (погляд згори під прямим кутом) до `75`.
+
+```hcl
+data "diagram_layout" "orders_api" {
+  ...
+  tilt = 0            # саме цей рівень — без нахилу
+}
+
+data "diagram_bundle" "site" {
+  root = data.diagram_layout.platform.spec
+  tilt = 0            # значення за замовчуванням для рівнів без власного tilt
+}
+```
+
+Пріоритет: `tilt` рівня, далі `tilt` у bundle, далі `32`. У пласкому вигляді вимкнено
+паралакс і перспективу, тож картки стоять точно у своїх клітинках. Під час показу
+клавіша `T` перемикає всі рівні між пласким виглядом і заданим нахилом.
 
 ### Типи, незалежні від хмари, і каталог
 
@@ -198,6 +218,7 @@ but is not its member; move it or add it to the group
 - клік на блок без `detail` або кнопка `i` відкриває панель з описом і `meta`;
 - deep links: `index.html#/orders-api` (кнопка «назад» у браузері теж працює);
 - легенда показує лише типи з поточного рівня; `L` ховає або показує її;
+- `T` перемикає вигляд згори (без нахилу) для всіх рівнів;
 - позначка хмари з'являється лише там, де хмара змінюється відносно батьківської групи.
 
 ## Обмеження прототипу

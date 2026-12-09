@@ -216,6 +216,12 @@ svg .rel.k-control    { stroke-width: 1.7; stroke-dasharray: 10 4 2 4; }
 .plane:not(.zooming) .slot:hover .card,
 .card:focus-visible { transform: translateZ(30px); }
 .card:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+/* top-down view: no perspective distortion, so cards stay exactly over their cells and arrows */
+.scene.flat { perspective: none; }
+/* (translateZ only keeps cards above the arrows; without perspective it does not magnify) */
+.scene.flat .card { transform: translateZ(18px); }
+.scene.flat .plane:not(.zooming) .slot:hover .card,
+.scene.flat .card:focus-visible { transform: translateZ(18px) translateY(-3px); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); }
 
 .card > * { transition: opacity 0.25s ease; }
 

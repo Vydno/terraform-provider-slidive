@@ -13,7 +13,8 @@ func TestBuildSite(t *testing.T) {
 	root := &Layout{ID: "root", Title: "Root <script>",
 		Components: []Component{{ID: "api", Title: "API", Kind: "service", Detail: child}}, Relations: []Relation{}}
 
-	files, err := BuildSite("", root)
+	flat := 0.0
+	files, err := BuildSite("", &flat, root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,5 +56,24 @@ func TestEnvelopeTypeCheck(t *testing.T) {
 	var l Layout
 	if err := decode("layout", s, &l); err == nil || !strings.Contains(err.Error(), "diagram_component") {
 		t.Fatalf("expected type mismatch, got %v", err)
+	}
+}
+
+func TestTiltValidation(t *testing.T) {
+	steep, flat := 80.0, 0.0
+	root := &Layout{ID: "r", Title: "R", Components: []Component{{ID: "a", Title: "A", Kind: "service"}}, Tilt: &steep}
+	if _, err := BuildSite("", nil, root); err == nil || !strings.Contains(err.Error(), "tilt") {
+		t.Fatalf("layout tilt 80 must be rejected, got %v", err)
+	}
+	root.Tilt = &flat
+	files, err := BuildSite("", nil, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(files["spec.json"], `"tilt": 0`) {
+		t.Fatal("explicit tilt 0 must be kept in the spec (not dropped as empty)")
+	}
+	if _, err := BuildSite("", &steep, root); err == nil {
+		t.Fatal("bundle tilt 80 must be rejected")
 	}
 }

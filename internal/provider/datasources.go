@@ -340,14 +340,28 @@ func (d *relationDS) Read(ctx context.Context, req datasource.ReadRequest, resp 
 
 type layoutDS struct{}
 type layoutModel struct {
-	ID          types.String `tfsdk:"id"`
-	Title       types.String `tfsdk:"title"`
-	Description types.String `tfsdk:"description"`
-	Components  types.List   `tfsdk:"components"`
-	Groups      types.List   `tfsdk:"groups"`
-	Relations   types.List   `tfsdk:"relations"`
-	Style       types.String `tfsdk:"style"`
-	Spec        types.String `tfsdk:"spec"`
+	ID          types.String  `tfsdk:"id"`
+	Title       types.String  `tfsdk:"title"`
+	Description types.String  `tfsdk:"description"`
+	Components  types.List    `tfsdk:"components"`
+	Groups      types.List    `tfsdk:"groups"`
+	Relations   types.List    `tfsdk:"relations"`
+	Style       types.String  `tfsdk:"style"`
+	Tilt        types.Float64 `tfsdk:"tilt"`
+	Spec        types.String  `tfsdk:"spec"`
+}
+
+// optFloat turns an optional number into a pointer (nil when unset).
+func optFloat(v types.Float64) *float64 {
+	if v.IsNull() || v.IsUnknown() {
+		return nil
+	}
+	f := v.ValueFloat64()
+	return &f
+}
+
+func tiltAttr(doc string) schema.Float64Attribute {
+	return schema.Float64Attribute{Optional: true, Description: doc}
 }
 
 func NewLayoutDataSource() datasource.DataSource { return &layoutDS{} }
@@ -367,6 +381,7 @@ func (d *layoutDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp *d
 			"groups":      schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "Top-level diagram_group.spec list; nested groups come in through their parents."},
 			"relations":   schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "List of diagram_relation.spec; endpoints may be anywhere in the layout, groups included."},
 			"style":       schema.StringAttribute{Optional: true, Description: "diagram_style.spec"},
+			"tilt":        tiltAttr("Canvas tilt in degrees for this level: 0 = straight top-down view, up to 75. Defaults to diagram_bundle.tilt, else 32."),
 			"spec":        specAttr(),
 		},
 	}
@@ -383,6 +398,7 @@ func (d *layoutDS) Read(ctx context.Context, req datasource.ReadRequest, resp *d
 	l.Groups = decodeList[Group](ctx, "group", m.Groups, "groups", &resp.Diagnostics)
 	l.Relations = decodeList[Relation](ctx, "relation", m.Relations, "relations", &resp.Diagnostics)
 	l.Style = decodeOptional[Style]("style", m.Style, "style", &resp.Diagnostics)
+	l.Tilt = optFloat(m.Tilt)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -474,9 +490,10 @@ func (d *groupDS) Read(ctx context.Context, req datasource.ReadRequest, resp *da
 
 type bundleDS struct{}
 type bundleModel struct {
-	Title types.String `tfsdk:"title"`
-	Root  types.String `tfsdk:"root"`
-	Files types.Map    `tfsdk:"files"`
+	Title types.String  `tfsdk:"title"`
+	Tilt  types.Float64 `tfsdk:"tilt"`
+	Root  types.String  `tfsdk:"root"`
+	Files types.Map     `tfsdk:"files"`
 }
 
 func NewBundleDataSource() datasource.DataSource { return &bundleDS{} }
@@ -490,6 +507,7 @@ func (d *bundleDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp *d
 		Description: "Renders the root layout into a static site (viewer + spec). Write files with local_file, aws_s3_object, etc.",
 		Attributes: map[string]schema.Attribute{
 			"title": schema.StringAttribute{Optional: true, Description: "Page title; defaults to the root layout title."},
+			"tilt":  tiltAttr("Default canvas tilt in degrees for every level without its own tilt: 0 = top-down, up to 75 (default 32)."),
 			"root":  schema.StringAttribute{Required: true, Description: "diagram_layout.spec of the top level."},
 			"files": schema.MapAttribute{Computed: true, ElementType: types.StringType, Description: "Relative path => file content."},
 		},
@@ -507,7 +525,7 @@ func (d *bundleDS) Read(ctx context.Context, req datasource.ReadRequest, resp *d
 		resp.Diagnostics.AddAttributeError(path.Root("root"), "Invalid root", err.Error())
 		return
 	}
-	files, err := BuildSite(m.Title.ValueString(), &root)
+	files, err := BuildSite(m.Title.ValueString(), optFloat(m.Tilt), &root)
 	if err != nil {
 		resp.Diagnostics.AddError("Cannot build diagram site", err.Error())
 		return
