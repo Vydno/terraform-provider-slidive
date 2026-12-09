@@ -1,13 +1,13 @@
 terraform {
   required_providers {
-    diagram = { source = "proto/diagram", version = "~> 0.1" }
+    slidive = { source = "slidive/slidive", version = "~> 0.1" }
     local   = { source = "hashicorp/local", version = "~> 2.5" }
   }
 }
 
 # Own element types + overrides of the built-in catalog (AWS, Azure, GCP,
 # Cloudflare, Kubernetes). Custom entries win and may override single fields.
-provider "diagram" {
+provider "slidive" {
   catalog = file("${path.module}/catalog.json")
 }
 
@@ -33,7 +33,7 @@ locals {
   }
 }
 
-data "diagram_style" "critical" {
+data "slidive_style" "critical" {
   name = "critical"
   css  = "--accent: #fb7185;"
 }
@@ -55,7 +55,7 @@ data "diagram_style" "critical" {
 
 # ============================================== level 2: Orders API
 
-data "diagram_component" "http" {
+data "slidive_component" "http" {
   id          = "http"
   title       = "HTTP layer"
   type        = "acme_go_package" # custom catalog type
@@ -65,7 +65,7 @@ data "diagram_component" "http" {
   y           = 0
 }
 
-data "diagram_component" "order_service" {
+data "slidive_component" "order_service" {
   id          = "order-service"
   title       = "OrderService"
   type        = "acme_go_package"
@@ -75,12 +75,12 @@ data "diagram_component" "order_service" {
     - validates prices with the pricing client
     - writes order + outbox row in **one** transaction
   MD
-  style       = data.diagram_style.critical.spec
+  style       = data.slidive_style.critical.spec
   x           = 3
   y           = 0
 }
 
-data "diagram_component" "pricing" {
+data "slidive_component" "pricing" {
   id          = "pricing-client"
   title       = "PricingClient"
   type        = "acme_grpc_client"
@@ -89,7 +89,7 @@ data "diagram_component" "pricing" {
   y           = 0
 }
 
-data "diagram_component" "repo" {
+data "slidive_component" "repo" {
   id          = "order-repo"
   title       = "OrderRepository"
   type        = "acme_go_package"
@@ -99,7 +99,7 @@ data "diagram_component" "repo" {
   y           = 1
 }
 
-data "diagram_component" "outbox" {
+data "slidive_component" "outbox" {
   id          = "outbox-relay"
   title       = "Outbox relay"
   type        = "acme_go_package"
@@ -110,7 +110,7 @@ data "diagram_component" "outbox" {
 }
 
 # Shared with level 1 (same cells there), so they are defined once.
-data "diagram_component" "db" {
+data "slidive_component" "db" {
   id          = "orders-db"
   title       = "Orders DB"
   ref         = local.ids.db # -> AWS · RDS · database, region/account in meta
@@ -120,7 +120,7 @@ data "diagram_component" "db" {
   y           = 1
 }
 
-data "diagram_component" "bus" {
+data "slidive_component" "bus" {
   id          = "event-bus"
   title       = "Event bus"
   ref         = local.ids.bus # label overridden by the custom catalog: "Kafka (MSK)"
@@ -130,75 +130,75 @@ data "diagram_component" "bus" {
   y           = 2
 }
 
-data "diagram_group" "pod" {
+data "slidive_group" "pod" {
   id          = "orders-api-pod"
   title       = "orders-api"
   type        = "kubernetes_deployment_v1" # -> K8s · Deployment · cluster
   description = "Everything in this frame runs in one process (3 replicas)."
   meta        = { namespace = "orders", replicas = "3" }
   components = [
-    data.diagram_component.http.spec,
-    data.diagram_component.order_service.spec,
-    data.diagram_component.pricing.spec,
-    data.diagram_component.repo.spec,
-    data.diagram_component.outbox.spec,
+    data.slidive_component.http.spec,
+    data.slidive_component.order_service.spec,
+    data.slidive_component.pricing.spec,
+    data.slidive_component.repo.spec,
+    data.slidive_component.outbox.spec,
   ]
 }
 
-data "diagram_relation" "http_svc" {
-  from  = data.diagram_component.http.id
-  to    = data.diagram_component.order_service.id
+data "slidive_relation" "http_svc" {
+  from  = data.slidive_component.http.id
+  to    = data.slidive_component.order_service.id
   label = "calls"
 }
-data "diagram_relation" "svc_pricing" {
-  from  = data.diagram_component.order_service.id
-  to    = data.diagram_component.pricing.id
+data "slidive_relation" "svc_pricing" {
+  from  = data.slidive_component.order_service.id
+  to    = data.slidive_component.pricing.id
   label = "gRPC"
 }
-data "diagram_relation" "svc_repo" {
-  from  = data.diagram_component.order_service.id
-  to    = data.diagram_component.repo.id
+data "slidive_relation" "svc_repo" {
+  from  = data.slidive_component.order_service.id
+  to    = data.slidive_component.repo.id
   kind  = "dependency"
   label = "uses"
 }
-data "diagram_relation" "repo_db" {
-  from  = data.diagram_component.repo.id
-  to    = data.diagram_component.db.id
+data "slidive_relation" "repo_db" {
+  from  = data.slidive_component.repo.id
+  to    = data.slidive_component.db.id
   kind  = "data"
   label = "SQL"
 }
-data "diagram_relation" "outbox_db" {
-  from  = data.diagram_component.outbox.id
-  to    = data.diagram_component.db.id
+data "slidive_relation" "outbox_db" {
+  from  = data.slidive_component.outbox.id
+  to    = data.slidive_component.db.id
   kind  = "data"
   label = "poll"
 }
-data "diagram_relation" "outbox_bus" {
-  from  = data.diagram_component.outbox.id
-  to    = data.diagram_component.bus.id
+data "slidive_relation" "outbox_bus" {
+  from  = data.slidive_component.outbox.id
+  to    = data.slidive_component.bus.id
   kind  = "async"
   label = "publish"
 }
 
-data "diagram_layout" "orders_api" {
+data "slidive_layout" "orders_api" {
   id          = "orders-api"
   title       = "Orders API — internals"
   description = "Go service. Hexagonal layout: transport → domain → adapters."
-  groups      = [data.diagram_group.pod.spec]
-  components  = [data.diagram_component.db.spec, data.diagram_component.bus.spec]
+  groups      = [data.slidive_group.pod.spec]
+  components  = [data.slidive_component.db.spec, data.slidive_component.bus.spec]
   relations = [
-    data.diagram_relation.http_svc.spec,
-    data.diagram_relation.svc_pricing.spec,
-    data.diagram_relation.svc_repo.spec,
-    data.diagram_relation.repo_db.spec,
-    data.diagram_relation.outbox_db.spec,
-    data.diagram_relation.outbox_bus.spec,
+    data.slidive_relation.http_svc.spec,
+    data.slidive_relation.svc_pricing.spec,
+    data.slidive_relation.svc_repo.spec,
+    data.slidive_relation.repo_db.spec,
+    data.slidive_relation.outbox_db.spec,
+    data.slidive_relation.outbox_bus.spec,
   ]
 }
 
 # ================================================ level 1: platform
 
-data "diagram_component" "users" {
+data "slidive_component" "users" {
   id    = "users"
   title = "Customers"
   kind  = "user"
@@ -208,7 +208,7 @@ data "diagram_component" "users" {
 
 # --- Cloudflare: ids are opaque, so `type` (the terraform resource type) is used
 
-data "diagram_component" "cf_worker" {
+data "slidive_component" "cf_worker" {
   id          = "edge-worker"
   title       = "Edge worker"
   type        = "cloudflare_workers_script"
@@ -217,7 +217,7 @@ data "diagram_component" "cf_worker" {
   y           = 0
 }
 
-data "diagram_component" "cf_zone" {
+data "slidive_component" "cf_zone" {
   id          = "zone"
   title       = "shop.example.com"
   type        = "cloudflare_zone"
@@ -226,7 +226,7 @@ data "diagram_component" "cf_zone" {
   y           = 1
 }
 
-data "diagram_component" "cf_waf" {
+data "slidive_component" "cf_waf" {
   id          = "waf"
   title       = "WAF rules"
   type        = "cloudflare_ruleset"
@@ -237,7 +237,7 @@ data "diagram_component" "cf_waf" {
 
 # --- AWS: `ref` only; kind/cloud/service come from the built-in catalog
 
-data "diagram_component" "igw" {
+data "slidive_component" "igw" {
   id          = "igw"
   title       = "Internet gateway"
   ref         = local.ids.igw
@@ -246,7 +246,7 @@ data "diagram_component" "igw" {
   y           = 1
 }
 
-data "diagram_component" "alb" {
+data "slidive_component" "alb" {
   id          = "alb"
   title       = "Load balancer"
   ref         = local.ids.alb
@@ -255,7 +255,7 @@ data "diagram_component" "alb" {
   y           = 0
 }
 
-data "diagram_component" "nat" {
+data "slidive_component" "nat" {
   id          = "nat"
   title       = "NAT gateway"
   ref         = local.ids.nat
@@ -264,7 +264,7 @@ data "diagram_component" "nat" {
   y           = 2
 }
 
-data "diagram_component" "web" {
+data "slidive_component" "web" {
   id          = "web"
   title       = "Web storefront"
   ref         = local.ids.web
@@ -273,18 +273,18 @@ data "diagram_component" "web" {
   y           = 0
 }
 
-data "diagram_component" "api" {
+data "slidive_component" "api" {
   id          = "orders-api"
   title       = "Orders API"
   ref         = local.ids.api
   description = "Places and tracks orders. Click to zoom into its internals."
   meta        = { owner = "team-orders", runtime = "Go 1.23" }
-  detail      = data.diagram_layout.orders_api.spec # <- drill-down to level 2
+  detail      = data.slidive_layout.orders_api.spec # <- drill-down to level 2
   x           = 4
   y           = 1
 }
 
-data "diagram_component" "replica" {
+data "slidive_component" "replica" {
   id          = "orders-db-replica"
   ref         = local.ids.replica # no title: "orders-replica" is taken from the ARN
   description = "Async replica for reporting queries."
@@ -292,7 +292,7 @@ data "diagram_component" "replica" {
   y           = 0
 }
 
-data "diagram_component" "assets" {
+data "slidive_component" "assets" {
   id          = "assets"
   ref         = local.ids.assets # title "shop-prod-assets" from the ARN
   description = "Invoices and product images. Regional service, outside the VPC."
@@ -300,7 +300,7 @@ data "diagram_component" "assets" {
   y           = 3
 }
 
-data "diagram_component" "payments" {
+data "slidive_component" "payments" {
   id          = "payments"
   title       = "Payment gateway"
   kind        = "external"
@@ -309,7 +309,7 @@ data "diagram_component" "payments" {
   y           = 4
 }
 
-data "diagram_component" "ci" {
+data "slidive_component" "ci" {
   id          = "ci"
   title       = "CI/CD pipeline"
   kind        = "external"
@@ -322,191 +322,191 @@ data "diagram_component" "ci" {
 # Nesting: account > network > subnets. The IGW is a boundary member of the
 # VPC, so the frame runs through it.
 
-data "diagram_group" "cloudflare" {
+data "slidive_group" "cloudflare" {
   id    = "cloudflare"
   title = "shop"
   type  = "cloudflare_account" # -> account
   components = [
-    data.diagram_component.cf_worker.spec,
-    data.diagram_component.cf_zone.spec,
-    data.diagram_component.cf_waf.spec,
+    data.slidive_component.cf_worker.spec,
+    data.slidive_component.cf_zone.spec,
+    data.slidive_component.cf_waf.spec,
   ]
 }
 
-data "diagram_group" "public" {
+data "slidive_group" "public" {
   id         = "public-subnets"
   title      = "Public subnets"
   ref        = local.ids.public # -> subnet
   exposure   = "public"
-  components = [data.diagram_component.alb.spec, data.diagram_component.nat.spec]
+  components = [data.slidive_component.alb.spec, data.slidive_component.nat.spec]
 }
 
-data "diagram_group" "app" {
+data "slidive_group" "app" {
   id         = "app-subnets"
   title      = "App subnets"
   ref        = local.ids.app
   exposure   = "private"
-  components = [data.diagram_component.web.spec, data.diagram_component.api.spec]
+  components = [data.slidive_component.web.spec, data.slidive_component.api.spec]
 }
 
-data "diagram_group" "data" {
+data "slidive_group" "data" {
   id       = "data-subnets"
   title    = "Data subnets"
   ref      = local.ids.data
   exposure = "private"
   components = [
-    data.diagram_component.replica.spec,
-    data.diagram_component.db.spec,
-    data.diagram_component.bus.spec,
+    data.slidive_component.replica.spec,
+    data.slidive_component.db.spec,
+    data.slidive_component.bus.spec,
   ]
 }
 
-data "diagram_group" "vpc" {
+data "slidive_group" "vpc" {
   id       = "vpc"
   title    = "10.20.0.0/16"
   ref      = local.ids.vpc # -> network, label "VPC"
   meta     = { cidr = "10.20.0.0/16" }
-  groups   = [data.diagram_group.public.spec, data.diagram_group.app.spec, data.diagram_group.data.spec]
-  boundary = [data.diagram_component.igw.spec]
+  groups   = [data.slidive_group.public.spec, data.slidive_group.app.spec, data.slidive_group.data.spec]
+  boundary = [data.slidive_component.igw.spec]
 }
 
-data "diagram_group" "account" {
+data "slidive_group" "account" {
   id          = "prod-account"
   title       = "shop-prod"
   ref         = local.ids.account # -> account
   description = "Production cloud account."
-  groups      = [data.diagram_group.vpc.spec]
-  components  = [data.diagram_component.assets.spec]
+  groups      = [data.slidive_group.vpc.spec]
+  components  = [data.slidive_component.assets.spec]
 }
 
-data "diagram_group" "third_parties" {
+data "slidive_group" "third_parties" {
   id         = "third-parties"
   title      = "Third parties"
   kind       = "external"
-  components = [data.diagram_component.payments.spec, data.diagram_component.ci.spec]
+  components = [data.slidive_component.payments.spec, data.slidive_component.ci.spec]
 }
 
 # ---------------------------------------------------------- relations
 # kind: sync | async | data | stream | network | dependency | control
 
-data "diagram_relation" "users_zone" {
-  from  = data.diagram_component.users.id
-  to    = data.diagram_component.cf_zone.id
+data "slidive_relation" "users_zone" {
+  from  = data.slidive_component.users.id
+  to    = data.slidive_component.cf_zone.id
   kind  = "network"
   label = "HTTPS"
 }
-data "diagram_relation" "zone_worker" {
-  from  = data.diagram_component.cf_zone.id
-  to    = data.diagram_component.cf_worker.id
+data "slidive_relation" "zone_worker" {
+  from  = data.slidive_component.cf_zone.id
+  to    = data.slidive_component.cf_worker.id
   label = "routes"
 }
-data "diagram_relation" "zone_waf" {
-  from = data.diagram_component.cf_zone.id
-  to   = data.diagram_component.cf_waf.id
+data "slidive_relation" "zone_waf" {
+  from = data.slidive_component.cf_zone.id
+  to   = data.slidive_component.cf_waf.id
   kind = "dependency"
 }
-data "diagram_relation" "zone_igw" {
-  from  = data.diagram_component.cf_zone.id
-  to    = data.diagram_component.igw.id
+data "slidive_relation" "zone_igw" {
+  from  = data.slidive_component.cf_zone.id
+  to    = data.slidive_component.igw.id
   kind  = "network"
   label = "proxied"
 }
-data "diagram_relation" "igw_alb" {
-  from = data.diagram_component.igw.id
-  to   = data.diagram_component.alb.id
+data "slidive_relation" "igw_alb" {
+  from = data.slidive_component.igw.id
+  to   = data.slidive_component.alb.id
   kind = "network"
 }
-data "diagram_relation" "alb_web" {
-  from = data.diagram_component.alb.id
-  to   = data.diagram_component.web.id
+data "slidive_relation" "alb_web" {
+  from = data.slidive_component.alb.id
+  to   = data.slidive_component.web.id
 }
-data "diagram_relation" "web_api" {
-  from  = data.diagram_component.web.id
-  to    = data.diagram_component.api.id
+data "slidive_relation" "web_api" {
+  from  = data.slidive_component.web.id
+  to    = data.slidive_component.api.id
   label = "REST"
 }
-data "diagram_relation" "api_db" {
-  from  = data.diagram_component.api.id
-  to    = data.diagram_component.db.id
+data "slidive_relation" "api_db" {
+  from  = data.slidive_component.api.id
+  to    = data.slidive_component.db.id
   kind  = "data"
   label = "SQL"
 }
-data "diagram_relation" "db_replica" {
-  from  = data.diagram_component.db.id
-  to    = data.diagram_component.replica.id
+data "slidive_relation" "db_replica" {
+  from  = data.slidive_component.db.id
+  to    = data.slidive_component.replica.id
   kind  = "stream"
   label = "replication"
 }
-data "diagram_relation" "api_bus" {
-  from  = data.diagram_component.api.id
-  to    = data.diagram_component.bus.id
+data "slidive_relation" "api_bus" {
+  from  = data.slidive_component.api.id
+  to    = data.slidive_component.bus.id
   kind  = "async"
   label = "OrderPlaced"
 }
-data "diagram_relation" "api_assets" {
-  from          = data.diagram_component.api.id
-  to            = data.diagram_component.assets.id
+data "slidive_relation" "api_assets" {
+  from          = data.slidive_component.api.id
+  to            = data.slidive_component.assets.id
   kind          = "data"
   label         = "invoices"
   bidirectional = true
 }
-data "diagram_relation" "api_nat" {
-  from  = data.diagram_component.api.id
-  to    = data.diagram_component.nat.id
+data "slidive_relation" "api_nat" {
+  from  = data.slidive_component.api.id
+  to    = data.slidive_component.nat.id
   kind  = "network"
   label = "egress"
 }
-data "diagram_relation" "nat_payments" {
-  from  = data.diagram_component.nat.id
-  to    = data.diagram_component.payments.id
+data "slidive_relation" "nat_payments" {
+  from  = data.slidive_component.nat.id
+  to    = data.slidive_component.payments.id
   kind  = "network"
   label = "charge"
 }
-data "diagram_relation" "ci_account" {
-  from  = data.diagram_component.ci.id
-  to    = data.diagram_group.account.id # relations can point at a whole group
+data "slidive_relation" "ci_account" {
+  from  = data.slidive_component.ci.id
+  to    = data.slidive_group.account.id # relations can point at a whole group
   kind  = "control"
   label = "deploy"
 }
 
-data "diagram_layout" "platform" {
+data "slidive_layout" "platform" {
   id          = "platform"
   title       = "Shop platform — production"
   description = "Network view: Cloudflare edge, then what lives in which account, network and subnet."
-  components  = [data.diagram_component.users.spec]
+  components  = [data.slidive_component.users.spec]
   groups = [
-    data.diagram_group.cloudflare.spec,
-    data.diagram_group.account.spec,
-    data.diagram_group.third_parties.spec,
+    data.slidive_group.cloudflare.spec,
+    data.slidive_group.account.spec,
+    data.slidive_group.third_parties.spec,
   ]
   relations = [
-    data.diagram_relation.users_zone.spec,
-    data.diagram_relation.zone_worker.spec,
-    data.diagram_relation.zone_waf.spec,
-    data.diagram_relation.zone_igw.spec,
-    data.diagram_relation.igw_alb.spec,
-    data.diagram_relation.alb_web.spec,
-    data.diagram_relation.web_api.spec,
-    data.diagram_relation.api_db.spec,
-    data.diagram_relation.db_replica.spec,
-    data.diagram_relation.api_bus.spec,
-    data.diagram_relation.api_assets.spec,
-    data.diagram_relation.api_nat.spec,
-    data.diagram_relation.nat_payments.spec,
-    data.diagram_relation.ci_account.spec,
+    data.slidive_relation.users_zone.spec,
+    data.slidive_relation.zone_worker.spec,
+    data.slidive_relation.zone_waf.spec,
+    data.slidive_relation.zone_igw.spec,
+    data.slidive_relation.igw_alb.spec,
+    data.slidive_relation.alb_web.spec,
+    data.slidive_relation.web_api.spec,
+    data.slidive_relation.api_db.spec,
+    data.slidive_relation.db_replica.spec,
+    data.slidive_relation.api_bus.spec,
+    data.slidive_relation.api_assets.spec,
+    data.slidive_relation.api_nat.spec,
+    data.slidive_relation.nat_payments.spec,
+    data.slidive_relation.ci_account.spec,
   ]
 }
 
 # ============================================================ publish
 
-data "diagram_bundle" "site" {
-  root = data.diagram_layout.platform.spec
+data "slidive_bundle" "site" {
+  root = data.slidive_layout.platform.spec
   # tilt = 32  # 3D look for every level without its own tilt (default 0 = top-down)
 }
 
 # Local "deployment". For S3 swap this for aws_s3_object with the same for_each.
 resource "local_file" "site" {
-  for_each = data.diagram_bundle.site.files
+  for_each = data.slidive_bundle.site.files
   filename = "${path.module}/site/${each.key}"
   content  = each.value
 }

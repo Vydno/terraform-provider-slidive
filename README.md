@@ -1,4 +1,6 @@
-# terraform-provider-diagram — прототип
+# Slidive — прототип
+
+Terraform-провайдер `slidive/slidive` (`terraform-provider-slidive`).
 
 Багаторівневі «зумні» схеми інфраструктури з Terraform-коду. Кожен блок на схемі
 клікабельний: камера влітає в нього і показує наступний рівень деталізації.
@@ -30,15 +32,15 @@ open example/site/index.html          # macOS; Linux: xdg-open
 
 | Data source | Призначення | Ключові атрибути |
 |---|---|---|
-| `diagram_component` | блок на схемі | `id`, `ref`/`type` (автовизначення), `title`, `kind`, `cloud`, `service`, `description` (mini-markdown), `meta`, `x`/`y` (цілі, сітка), `detail` = layout наступного рівня, `style` |
-| `diagram_group` | контейнер-власник блоків, може бути вкладеним | `id`, `ref`/`type`, `title`, `kind`, `cloud`, `service`, `exposure`, `components`, `groups` (вкладені), `boundary` (блоки на межі), `meta`, `style` |
-| `diagram_relation` | стрілка між блоками **або групами** одного layout | `from`, `to`, `label`, `kind`, `bidirectional`, `style` |
-| `diagram_layout` | один рівень / «слайд» | `id`, `title`, `description`, `components` (поза групами), `groups` (верхній рівень), `relations`, `style`, `tilt` |
-| `diagram_style` | CSS-декларації для картки, рамки групи, layout або лінії | `name`, `css` (inline або `file("x.css")`) |
-| `diagram_bundle` | збирає сайт | `root`, `title`, `tilt` → `files` (map шлях ⇒ вміст) |
+| `slidive_component` | блок на схемі | `id`, `ref`/`type` (автовизначення), `title`, `kind`, `cloud`, `service`, `description` (mini-markdown), `meta`, `x`/`y` (цілі, сітка), `detail` = layout наступного рівня, `style` |
+| `slidive_group` | контейнер-власник блоків, може бути вкладеним | `id`, `ref`/`type`, `title`, `kind`, `cloud`, `service`, `exposure`, `components`, `groups` (вкладені), `boundary` (блоки на межі), `meta`, `style` |
+| `slidive_relation` | стрілка між блоками **або групами** одного layout | `from`, `to`, `label`, `kind`, `bidirectional`, `style` |
+| `slidive_layout` | один рівень / «слайд» | `id`, `title`, `description`, `components` (поза групами), `groups` (верхній рівень), `relations`, `style`, `tilt` |
+| `slidive_style` | CSS-декларації для картки, рамки групи, layout або лінії | `name`, `css` (inline або `file("x.css")`) |
+| `slidive_bundle` | збирає сайт | `root`, `title`, `tilt` → `files` (map шлях ⇒ вміст) |
 
 Кожен data source повертає `spec`, тобто JSON у типізованому конверті, який
-передається далі: `components = [data.diagram_component.api.spec]`. Якщо передати
+передається далі: `components = [data.slidive_component.api.spec]`. Якщо передати
 spec не того типу, буде зрозуміла помилка.
 
 ### Нахил полотна (`tilt`)
@@ -48,13 +50,13 @@ spec не того типу, буде зрозуміла помилка.
 За замовчуванням `tilt = 0`, тобто всі рівні пласкі.
 
 ```hcl
-data "diagram_layout" "platform" {
+data "slidive_layout" "platform" {
   ...
   tilt = 32           # 3D-нахил лише для цього рівня
 }
 
-data "diagram_bundle" "site" {
-  root = data.diagram_layout.platform.spec
+data "slidive_bundle" "site" {
+  root = data.slidive_layout.platform.spec
   tilt = 32           # нахил для всіх рівнів без власного tilt
 }
 ```
@@ -82,19 +84,19 @@ data "diagram_bundle" "site" {
 Явно задавати ці поля не обов'язково. Їх можна вивести автоматично:
 
 ```hcl
-data "diagram_component" "db" {
+data "slidive_component" "db" {
   id  = "orders-db"
   ref = aws_db_instance.orders.arn     # → kind=database, cloud=aws, service=RDS,
 }                                      #   title=orders, meta: region, account, arn
 
-data "diagram_group" "app" {
+data "slidive_group" "app" {
   id       = "app"
   ref      = azurerm_subnet.app.id     # → kind=subnet, cloud=azure, service=Subnet
   exposure = "private"
   ...
 }
 
-data "diagram_component" "zone" {
+data "slidive_component" "zone" {
   id   = "zone"
   type = "cloudflare_zone"             # id Cloudflare/K8s непрозорі → вказуємо тип ресурсу
 }
@@ -117,7 +119,7 @@ data "diagram_component" "zone" {
 **Власний каталог** — це JSON-масив записів у блоці провайдера:
 
 ```hcl
-provider "diagram" {
+provider "slidive" {
   catalog = file("${path.module}/catalog.json")   # або jsonencode([...])
 }
 ```
@@ -143,7 +145,7 @@ provider "diagram" {
   `cloud` візьмуться з вбудованого запису (так у прикладі зроблено «Kafka (MSK)»).
 - **Помилки в каталозі видно на `plan`**, разом із номером запису.
 
-### Типи зв'язків (`diagram_relation.kind`)
+### Типи зв'язків (`slidive_relation.kind`)
 
 | kind | вигляд | для чого |
 |---|---|---|
@@ -159,18 +161,18 @@ provider "diagram" {
 лінію власним CSS (`stroke`, `stroke-dasharray`…). Легенда в правому верхньому
 куті показує лише ті типи, що є на поточному рівні.
 
-### Групи (`diagram_group`)
+### Групи (`slidive_group`)
 
 Група **володіє** своїми блоками, тож кожен блок належить максимум одній групі.
 Групи вкладаються одна в одну: `account > network > subnet`.
 
 ```hcl
-data "diagram_group" "vpc" {
+data "slidive_group" "vpc" {
   id       = "vpc"
   title    = "10.20.0.0/16"
   ref      = aws_vpc.main.arn                    # → kind=network, service=VPC
-  groups   = [data.diagram_group.public.spec, data.diagram_group.app.spec]
-  boundary = [data.diagram_component.igw.spec]   # IGW малюється НА рамці VPC
+  groups   = [data.slidive_group.public.spec, data.slidive_group.app.spec]
+  boundary = [data.slidive_component.igw.spec]   # IGW малюється НА рамці VPC
 }
 ```
 

@@ -1,5 +1,5 @@
-/* Zoomable multi-level diagram viewer.
- * Reads window.DIAGRAM_SPEC (spec.js, produced by the Terraform provider) and
+/* Slidive viewer: zoomable multi-level diagrams.
+ * Reads window.SLIDIVE_SPEC (spec.js, produced by the Terraform provider) and
  * renders each layout as a tilted 3D plane of cards, group frames and arrows.
  * Clicking a card that has a `detail` layout flies the camera into it and
  * reveals the next level. Navigation state lives in the URL hash:
@@ -8,7 +8,7 @@
 (function () {
   'use strict';
 
-  var SPEC = window.DIAGRAM_SPEC;
+  var SPEC = window.SLIDIVE_SPEC;
   if (!SPEC || !SPEC.root) {
     document.body.textContent = 'spec.js is missing or empty — run terraform apply first.';
     return;
@@ -16,7 +16,7 @@
 
   // ------------------------------------------------------------ constants
   var CARD_W = 224, CARD_H = 140, GAP_X = 116, GAP_Y = 104, PAD = 84;
-  // Canvas tilt in degrees: layout.tilt, else diagram_bundle.tilt, else 0 (straight top-down).
+  // Canvas tilt in degrees: layout.tilt, else slidive_bundle.tilt, else 0 (straight top-down).
   var DEFAULT_TILT = SPEC.tilt != null ? SPEC.tilt : 0;
   var PREVIEW_TILT = 32;   // what T shows for levels that are flat
   var flipTilt = false;    // viewer toggle (T): flat <-> tilted for every level
@@ -50,13 +50,13 @@
     loadbalancer: '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="12" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v9M11 9l-5 7.5M13 9l5 7.5"/>',
     generic: '<rect x="4" y="4" width="16" height="16" rx="4"/>'
   };
-  // Predefined connection types (kind of diagram_relation), in legend order.
+  // Predefined connection types (kind of slidive_relation), in legend order.
   var REL = [
     ['sync', 'request / response'], ['async', 'event / message'], ['data', 'data read / write'],
     ['stream', 'stream / replication'], ['network', 'network path'], ['dependency', 'depends on'],
     ['control', 'deploy / control']
   ];
-  // Predefined group looks (kind of diagram_group).
+  // Predefined group looks (kind of slidive_group).
   var GROUP = {
     account: 'account', region: 'region', zone: 'availability zone', network: 'network', subnet: 'subnet',
     resource_group: 'resource group', cluster: 'cluster', boundary: 'trust boundary', external: 'external', generic: 'group'
@@ -137,7 +137,7 @@
     }).join('');
   }
 
-  // Collect diagram_style blocks into one stylesheet. CSS comes from the
+  // Collect slidive_style blocks into one stylesheet. CSS comes from the
   // diagram author's own Terraform code; it is inserted as text, not HTML.
   function injectStyles(root) {
     var rules = {};

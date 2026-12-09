@@ -11,18 +11,18 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-type diagramProvider struct{ version string }
+type slidiveProvider struct{ version string }
 
 func New(version string) func() provider.Provider {
-	return func() provider.Provider { return &diagramProvider{version: version} }
+	return func() provider.Provider { return &slidiveProvider{version: version} }
 }
 
-func (p *diagramProvider) Metadata(_ context.Context, _ provider.MetadataRequest, resp *provider.MetadataResponse) {
-	resp.TypeName = "diagram"
+func (p *slidiveProvider) Metadata(_ context.Context, _ provider.MetadataRequest, resp *provider.MetadataResponse) {
+	resp.TypeName = "slidive"
 	resp.Version = p.version
 }
 
-func (p *diagramProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
+func (p *slidiveProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Builds multi-level, zoomable architecture diagrams from Terraform code.",
 		Attributes: map[string]schema.Attribute{
@@ -40,7 +40,7 @@ type providerModel struct {
 	Catalog types.String `tfsdk:"catalog"`
 }
 
-func (p *diagramProvider) Configure(ctx context.Context, req provider.ConfigureRequest, resp *provider.ConfigureResponse) {
+func (p *slidiveProvider) Configure(ctx context.Context, req provider.ConfigureRequest, resp *provider.ConfigureResponse) {
 	var m providerModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &m)...)
 	if resp.Diagnostics.HasError() {
@@ -48,15 +48,15 @@ func (p *diagramProvider) Configure(ctx context.Context, req provider.ConfigureR
 	}
 	cat, err := LoadCatalog(m.Catalog.ValueString())
 	if err != nil {
-		resp.Diagnostics.AddAttributeError(path.Root("catalog"), "Invalid diagram catalog", err.Error())
+		resp.Diagnostics.AddAttributeError(path.Root("catalog"), "Invalid slidive catalog", err.Error())
 		return
 	}
 	resp.DataSourceData = cat
 }
 
-func (p *diagramProvider) Resources(context.Context) []func() resource.Resource { return nil }
+func (p *slidiveProvider) Resources(context.Context) []func() resource.Resource { return nil }
 
-func (p *diagramProvider) DataSources(context.Context) []func() datasource.DataSource {
+func (p *slidiveProvider) DataSources(context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
 		NewStyleDataSource,
 		NewComponentDataSource,

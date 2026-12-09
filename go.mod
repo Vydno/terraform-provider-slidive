@@ -1,4 +1,4 @@
-module github.com/example/terraform-provider-diagram
+module github.com/slidive/terraform-provider-slidive
 
 go 1.24.7
 

@@ -13,7 +13,7 @@ import (
 )
 
 func specAttr() schema.StringAttribute {
-	return schema.StringAttribute{Computed: true, Description: "Serialized spec; pass it to other diagram_* data sources."}
+	return schema.StringAttribute{Computed: true, Description: "Serialized spec; pass it to other slidive_* data sources."}
 }
 
 // decodeOptional decodes an optional spec attribute; returns nil when unset.
@@ -100,7 +100,7 @@ func (d *styleDS) Read(ctx context.Context, req datasource.ReadRequest, resp *da
 
 // ------------------------------------------------------------- identity
 
-// Attributes shared by diagram_component and diagram_group that describe what
+// Attributes shared by slidive_component and slidive_group that describe what
 // the element is. kind/cloud/service/title are Optional+Computed: set them
 // explicitly, or let the catalog derive them from `ref` and/or `type`.
 func identityAttrs(isGroup bool) map[string]schema.Attribute {
@@ -133,7 +133,7 @@ func resolveIdentity(h *catalogHolder, what, id string, ref, tfType, kind, cloud
 	if refS != "" || typeS != "" {
 		cat, err := h.catalog()
 		if err != nil {
-			diags.AddError("Diagram catalog is invalid", err.Error())
+			diags.AddError("Slidive catalog is invalid", err.Error())
 			return out
 		}
 		r = cat.Resolve(refS, typeS)
@@ -235,8 +235,8 @@ func (d *componentDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp
 			"meta":        schema.MapAttribute{Optional: true, ElementType: types.StringType, Description: "Key/value facts; merged over facts parsed from ref."},
 			"x":           schema.Int64Attribute{Optional: true, Description: "Grid column. Auto-placed when omitted (required when the layout has groups)."},
 			"y":           schema.Int64Attribute{Optional: true, Description: "Grid row."},
-			"detail":      schema.StringAttribute{Optional: true, Description: "diagram_layout.spec shown when the component is zoomed into."},
-			"style":       schema.StringAttribute{Optional: true, Description: "diagram_style.spec"},
+			"detail":      schema.StringAttribute{Optional: true, Description: "slidive_layout.spec shown when the component is zoomed into."},
+			"style":       schema.StringAttribute{Optional: true, Description: "slidive_style.spec"},
 			"spec":        specAttr(),
 		}),
 	}
@@ -252,7 +252,7 @@ func (d *componentDS) Read(ctx context.Context, req datasource.ReadRequest, resp
 	if !m.Meta.IsNull() {
 		resp.Diagnostics.Append(m.Meta.ElementsAs(ctx, &userMeta, false)...)
 	}
-	idt := resolveIdentity(&d.catalogHolder, "diagram_component", m.ID.ValueString(), m.Ref, m.Type,
+	idt := resolveIdentity(&d.catalogHolder, "slidive_component", m.ID.ValueString(), m.Ref, m.Type,
 		m.Kind, m.Cloud, m.Service, m.Title, userMeta, false, &resp.Diagnostics)
 	c := Component{
 		ID: m.ID.ValueString(), Title: idt.Title, Kind: idt.Kind, Cloud: idt.Cloud, Service: idt.Service,
@@ -272,7 +272,7 @@ func (d *componentDS) Read(ctx context.Context, req datasource.ReadRequest, resp
 		return
 	}
 	if err := c.validate(); err != nil {
-		resp.Diagnostics.AddError("Invalid diagram_component", err.Error())
+		resp.Diagnostics.AddError("Invalid slidive_component", err.Error())
 		return
 	}
 	m.Title, m.Kind, m.Cloud, m.Service = types.StringValue(c.Title), types.StringValue(c.Kind), strOrNull(c.Cloud), strOrNull(c.Service)
@@ -302,13 +302,13 @@ func (d *relationDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp 
 	resp.Schema = schema.Schema{
 		Description: "An arrow between two components (or groups) of the same layout.",
 		Attributes: map[string]schema.Attribute{
-			"from":  schema.StringAttribute{Required: true, Description: "Component or group id (e.g. data.diagram_component.api.id)."},
+			"from":  schema.StringAttribute{Required: true, Description: "Component or group id (e.g. data.slidive_component.api.id)."},
 			"to":    schema.StringAttribute{Required: true},
 			"label": schema.StringAttribute{Optional: true},
 			"kind": schema.StringAttribute{Optional: true, Description: "Predefined connection type: sync (request/response, default) | async (event/message) | " +
 				"data (database read/write) | stream (replication/streaming) | network (network path) | dependency (uses/depends on) | control (deploy/management)."},
 			"bidirectional": schema.BoolAttribute{Optional: true, Description: "Arrowheads on both ends."},
-			"style":         schema.StringAttribute{Optional: true, Description: "diagram_style.spec; CSS for the SVG line, e.g. \"stroke: #f43f5e;\"."},
+			"style":         schema.StringAttribute{Optional: true, Description: "slidive_style.spec; CSS for the SVG line, e.g. \"stroke: #f43f5e;\"."},
 			"spec":          specAttr(),
 		},
 	}
@@ -330,7 +330,7 @@ func (d *relationDS) Read(ctx context.Context, req datasource.ReadRequest, resp 
 		return
 	}
 	if err := r.validate(); err != nil {
-		resp.Diagnostics.AddAttributeError(path.Root("kind"), "Invalid diagram_relation", err.Error())
+		resp.Diagnostics.AddAttributeError(path.Root("kind"), "Invalid slidive_relation", err.Error())
 		return
 	}
 	setSpec(ctx, "relation", r, &m.Spec, &m, resp)
@@ -377,11 +377,11 @@ func (d *layoutDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp *d
 			"id":          schema.StringAttribute{Required: true},
 			"title":       schema.StringAttribute{Required: true},
 			"description": schema.StringAttribute{Optional: true},
-			"components":  schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "Top-level (ungrouped) diagram_component.spec list."},
-			"groups":      schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "Top-level diagram_group.spec list; nested groups come in through their parents."},
-			"relations":   schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "List of diagram_relation.spec; endpoints may be anywhere in the layout, groups included."},
-			"style":       schema.StringAttribute{Optional: true, Description: "diagram_style.spec"},
-			"tilt":        tiltAttr("Canvas tilt in degrees for this level: 0 = straight top-down view, up to 75. Defaults to diagram_bundle.tilt, else 0."),
+			"components":  schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "Top-level (ungrouped) slidive_component.spec list."},
+			"groups":      schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "Top-level slidive_group.spec list; nested groups come in through their parents."},
+			"relations":   schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "List of slidive_relation.spec; endpoints may be anywhere in the layout, groups included."},
+			"style":       schema.StringAttribute{Optional: true, Description: "slidive_style.spec"},
+			"tilt":        tiltAttr("Canvas tilt in degrees for this level: 0 = straight top-down view, up to 75. Defaults to slidive_bundle.tilt, else 0."),
 			"spec":        specAttr(),
 		},
 	}
@@ -403,7 +403,7 @@ func (d *layoutDS) Read(ctx context.Context, req datasource.ReadRequest, resp *d
 		return
 	}
 	if err := l.validate(); err != nil {
-		resp.Diagnostics.AddError("Invalid diagram_layout", err.Error())
+		resp.Diagnostics.AddError("Invalid slidive_layout", err.Error())
 		return
 	}
 	setSpec(ctx, "layout", l, &m.Spec, &m, resp)
@@ -445,11 +445,11 @@ func (d *groupDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp *da
 			"exposure":    schema.StringAttribute{Optional: true, Description: "public | private — e.g. for subnets; changes the frame colour."},
 			"description": schema.StringAttribute{Optional: true},
 			"meta":        schema.MapAttribute{Optional: true, ElementType: types.StringType},
-			"components":  schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "diagram_component.spec list owned by this group."},
-			"boundary": schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "diagram_component.spec list drawn ON the frame " +
+			"components":  schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "slidive_component.spec list owned by this group."},
+			"boundary": schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "slidive_component.spec list drawn ON the frame " +
 				"(gateways, load balancers). Place each in a grid cell next to the group; the frame runs through it."},
-			"groups": schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "Nested diagram_group.spec list."},
-			"style":  schema.StringAttribute{Optional: true, Description: "diagram_style.spec applied to the frame."},
+			"groups": schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "Nested slidive_group.spec list."},
+			"style":  schema.StringAttribute{Optional: true, Description: "slidive_style.spec applied to the frame."},
 			"spec":   specAttr(),
 		}),
 	}
@@ -465,7 +465,7 @@ func (d *groupDS) Read(ctx context.Context, req datasource.ReadRequest, resp *da
 	if !m.Meta.IsNull() {
 		resp.Diagnostics.Append(m.Meta.ElementsAs(ctx, &userMeta, false)...)
 	}
-	idt := resolveIdentity(&d.catalogHolder, "diagram_group", m.ID.ValueString(), m.Ref, m.Type,
+	idt := resolveIdentity(&d.catalogHolder, "slidive_group", m.ID.ValueString(), m.Ref, m.Type,
 		m.Kind, m.Cloud, m.Service, m.Title, userMeta, true, &resp.Diagnostics)
 	g := Group{
 		ID: m.ID.ValueString(), Title: idt.Title, Kind: idt.Kind, Cloud: idt.Cloud, Service: idt.Service,
@@ -479,7 +479,7 @@ func (d *groupDS) Read(ctx context.Context, req datasource.ReadRequest, resp *da
 		return
 	}
 	if err := g.validate(); err != nil {
-		resp.Diagnostics.AddError("Invalid diagram_group", err.Error())
+		resp.Diagnostics.AddError("Invalid slidive_group", err.Error())
 		return
 	}
 	m.Title, m.Kind, m.Cloud, m.Service = types.StringValue(g.Title), types.StringValue(g.Kind), strOrNull(g.Cloud), strOrNull(g.Service)
@@ -508,7 +508,7 @@ func (d *bundleDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp *d
 		Attributes: map[string]schema.Attribute{
 			"title": schema.StringAttribute{Optional: true, Description: "Page title; defaults to the root layout title."},
 			"tilt":  tiltAttr("Default canvas tilt in degrees for every level without its own tilt: 0 = top-down (default), up to 75; e.g. 32 for a 3D look."),
-			"root":  schema.StringAttribute{Required: true, Description: "diagram_layout.spec of the top level."},
+			"root":  schema.StringAttribute{Required: true, Description: "slidive_layout.spec of the top level."},
 			"files": schema.MapAttribute{Computed: true, ElementType: types.StringType, Description: "Relative path => file content."},
 		},
 	}

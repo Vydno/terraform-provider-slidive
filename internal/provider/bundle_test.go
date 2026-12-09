@@ -54,7 +54,7 @@ func TestLayoutValidation(t *testing.T) {
 func TestEnvelopeTypeCheck(t *testing.T) {
 	s, _ := encode("component", Component{ID: "a", Title: "A", Kind: "service"})
 	var l Layout
-	if err := decode("layout", s, &l); err == nil || !strings.Contains(err.Error(), "diagram_component") {
+	if err := decode("layout", s, &l); err == nil || !strings.Contains(err.Error(), "slidive_component") {
 		t.Fatalf("expected type mismatch, got %v", err)
 	}
 }

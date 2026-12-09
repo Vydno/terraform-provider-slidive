@@ -5,8 +5,8 @@ import (
 	"flag"
 	"log"
 
-	"github.com/example/terraform-provider-diagram/internal/provider"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
+	"github.com/slidive/terraform-provider-slidive/internal/provider"
 )
 
 var version = "0.1.0-dev"
@@ -17,7 +17,7 @@ func main() {
 	flag.Parse()
 
 	err := providerserver.Serve(context.Background(), provider.New(version), providerserver.ServeOpts{
-		Address: "registry.terraform.io/proto/diagram",
+		Address: "registry.terraform.io/slidive/slidive",
 		Debug:   debug,
 	})
 	if err != nil {

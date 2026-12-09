@@ -106,10 +106,10 @@ func encode(kind string, v any) (string, error) {
 func decode(kind, s string, v any) error {
 	var env envelope
 	if err := json.Unmarshal([]byte(s), &env); err != nil || env.Type == "" {
-		return fmt.Errorf("value is not a diagram spec; pass the .spec attribute of a diagram_%s data source", kind)
+		return fmt.Errorf("value is not a slidive spec; pass the .spec attribute of a slidive_%s data source", kind)
 	}
 	if env.Type != kind {
-		return fmt.Errorf("expected the .spec of a diagram_%s, got the .spec of a diagram_%s", kind, env.Type)
+		return fmt.Errorf("expected the .spec of a slidive_%s, got the .spec of a slidive_%s", kind, env.Type)
 	}
 	return json.Unmarshal(env.Data, v)
 }

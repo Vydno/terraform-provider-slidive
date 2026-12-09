@@ -1,7 +1,7 @@
 {
   "version": 1,
   "title": "Shop platform — production",
-  "generator": "terraform-provider-diagram",
+  "generator": "terraform-provider-slidive",
   "root": {
     "id": "platform",
     "title": "Shop platform — production",

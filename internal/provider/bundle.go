@@ -6,7 +6,7 @@ import (
 	"html"
 	"strings"
 
-	"github.com/example/terraform-provider-diagram/viewer"
+	"github.com/slidive/terraform-provider-slidive/viewer"
 )
 
 const maxDepth = 32
@@ -32,7 +32,7 @@ func BuildSite(title string, tilt *float64, root *Layout) (map[string]string, er
 	if title == "" {
 		title = root.Title
 	}
-	doc := siteDoc{Version: 1, Title: title, Generator: "terraform-provider-diagram", Tilt: tilt, Root: root}
+	doc := siteDoc{Version: 1, Title: title, Generator: "terraform-provider-slidive", Tilt: tilt, Root: root}
 
 	compact, err := json.Marshal(doc) // escapes <, >, & — safe inside a script
 	if err != nil {
@@ -44,7 +44,7 @@ func BuildSite(title string, tilt *float64, root *Layout) (map[string]string, er
 	}
 
 	files := map[string]string{
-		"spec.js":   "window.DIAGRAM_SPEC = " + string(compact) + ";\n",
+		"spec.js":   "window.SLIDIVE_SPEC = " + string(compact) + ";\n",
 		"spec.json": string(pretty) + "\n",
 	}
 	for _, name := range []string{"index.html", "viewer.js", "viewer.css"} {
