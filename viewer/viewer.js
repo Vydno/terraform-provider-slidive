@@ -16,9 +16,10 @@
 
   // ------------------------------------------------------------ constants
   var CARD_W = 224, CARD_H = 140, GAP_X = 116, GAP_Y = 104, PAD = 84;
-  // Canvas tilt in degrees: layout.tilt, else diagram_bundle.tilt, else 32. 0 = top-down.
-  var DEFAULT_TILT = SPEC.tilt != null ? SPEC.tilt : 32;
-  var topDown = false;   // viewer toggle (T): force every level flat
+  // Canvas tilt in degrees: layout.tilt, else diagram_bundle.tilt, else 0 (straight top-down).
+  var DEFAULT_TILT = SPEC.tilt != null ? SPEC.tilt : 0;
+  var PREVIEW_TILT = 32;   // what T shows for levels that are flat
+  var flipTilt = false;    // viewer toggle (T): flat <-> tilted for every level
   var GP = 26;   // group frame padding (sides, bottom)
   var GT = 48;   // group frame padding on top (room for the label)
   var SEP = 40;  // minimum space between frames of neighbouring cells
@@ -404,8 +405,8 @@
   }
 
   function tiltOf(v) {
-    if (topDown) return 0;
-    return v.layout.tilt != null ? v.layout.tilt : DEFAULT_TILT;
+    var t = v.layout.tilt != null ? v.layout.tilt : DEFAULT_TILT;
+    return flipTilt ? (t === 0 ? PREVIEW_TILT : 0) : t;
   }
 
   function slotOf(v, id) { return v.plane.querySelector('.slot[data-id="' + CSS.escape(id) + '"]'); }
@@ -642,7 +643,7 @@
   window.addEventListener('hashchange', sync);
   window.addEventListener('keydown', function (e) {
     if ((e.key === 't' || e.key === 'T') && !busy && view) {
-      topDown = !topDown;
+      flipTilt = !flipTilt;
       rest(view, true);
       return;
     }

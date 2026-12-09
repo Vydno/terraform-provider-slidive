@@ -184,7 +184,6 @@ data "diagram_layout" "orders_api" {
   id          = "orders-api"
   title       = "Orders API — internals"
   description = "Go service. Hexagonal layout: transport → domain → adapters."
-  tilt        = 0 # straight top-down view for this level
   groups      = [data.diagram_group.pod.spec]
   components  = [data.diagram_component.db.spec, data.diagram_component.bus.spec]
   relations = [
@@ -502,7 +501,7 @@ data "diagram_layout" "platform" {
 
 data "diagram_bundle" "site" {
   root = data.diagram_layout.platform.spec
-  # tilt = 0   # default for every level without its own tilt (default 32)
+  # tilt = 32  # 3D look for every level without its own tilt (default 0 = top-down)
 }
 
 # Local "deployment". For S3 swap this for aws_s3_object with the same for_each.

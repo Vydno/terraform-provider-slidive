@@ -381,7 +381,7 @@ func (d *layoutDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp *d
 			"groups":      schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "Top-level diagram_group.spec list; nested groups come in through their parents."},
 			"relations":   schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "List of diagram_relation.spec; endpoints may be anywhere in the layout, groups included."},
 			"style":       schema.StringAttribute{Optional: true, Description: "diagram_style.spec"},
-			"tilt":        tiltAttr("Canvas tilt in degrees for this level: 0 = straight top-down view, up to 75. Defaults to diagram_bundle.tilt, else 32."),
+			"tilt":        tiltAttr("Canvas tilt in degrees for this level: 0 = straight top-down view, up to 75. Defaults to diagram_bundle.tilt, else 0."),
 			"spec":        specAttr(),
 		},
 	}
@@ -507,7 +507,7 @@ func (d *bundleDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp *d
 		Description: "Renders the root layout into a static site (viewer + spec). Write files with local_file, aws_s3_object, etc.",
 		Attributes: map[string]schema.Attribute{
 			"title": schema.StringAttribute{Optional: true, Description: "Page title; defaults to the root layout title."},
-			"tilt":  tiltAttr("Default canvas tilt in degrees for every level without its own tilt: 0 = top-down, up to 75 (default 32)."),
+			"tilt":  tiltAttr("Default canvas tilt in degrees for every level without its own tilt: 0 = top-down (default), up to 75; e.g. 32 for a 3D look."),
 			"root":  schema.StringAttribute{Required: true, Description: "diagram_layout.spec of the top level."},
 			"files": schema.MapAttribute{Computed: true, ElementType: types.StringType, Description: "Relative path => file content."},
 		},
