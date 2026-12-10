@@ -1,7 +1,7 @@
 terraform {
   required_providers {
     slidive = {
-      source = "alex011274/slidive"
+      source = "vydno/slidive"
     }
     local = {
       source = "hashicorp/local"

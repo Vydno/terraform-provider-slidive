@@ -1,7 +1,7 @@
 VERSION    := 0.1.0
 OSARCH     := $(shell go env GOOS)_$(shell go env GOARCH)
 MIRROR     := $(CURDIR)/.mirror
-PLUGIN_DIR := $(MIRROR)/registry.terraform.io/alex011274/slidive/$(VERSION)/$(OSARCH)
+PLUGIN_DIR := $(MIRROR)/registry.terraform.io/vydno/slidive/$(VERSION)/$(OSARCH)
 TFRC       := $(CURDIR)/dev.tfrc
 TF         ?= terraform
 export TF_CLI_CONFIG_FILE := $(TFRC)
@@ -14,7 +14,7 @@ build:
 	go build -ldflags "-X main.version=$(VERSION)" -o $(PLUGIN_DIR)/terraform-provider-slidive_v$(VERSION) .
 
 tfrc:
-	@printf 'provider_installation {\n  filesystem_mirror {\n    path    = "%s"\n    include = ["alex011274/slidive"]\n  }\n  direct {\n    exclude = ["alex011274/slidive"]\n  }\n}\n' "$(MIRROR)" > $(TFRC)
+	@printf 'provider_installation {\n  filesystem_mirror {\n    path    = "%s"\n    include = ["vydno/slidive"]\n  }\n  direct {\n    exclude = ["vydno/slidive"]\n  }\n}\n' "$(MIRROR)" > $(TFRC)
 
 test:
 	go test ./...

@@ -1,6 +1,6 @@
 # Slidive — прототип
 
-Terraform-провайдер `alex011274/slidive` (`terraform-provider-slidive`).
+Terraform-провайдер `vydno/slidive` (`terraform-provider-slidive`).
 
 Багаторівневі «зумні» схеми інфраструктури з Terraform-коду. Кожен блок на схемі
 клікабельний: камера влітає в нього і показує наступний рівень деталізації.
@@ -34,7 +34,7 @@ open examples/shop/site/index.html          # macOS; Linux: xdg-open
 terraform {
   required_providers {
     slidive = {
-      source  = "alex011274/slidive"
+      source  = "vydno/slidive"
       version = "~> 0.1"
     }
   }

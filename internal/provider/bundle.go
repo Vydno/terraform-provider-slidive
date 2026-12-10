@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Alex011274/terraform-provider-slidive/viewer"
+	"github.com/Vydno/terraform-provider-slidive/viewer"
 )
 
 const maxDepth = 32

@@ -1,4 +1,4 @@
-module github.com/Alex011274/terraform-provider-slidive
+module github.com/Vydno/terraform-provider-slidive
 
 go 1.25.8
 
