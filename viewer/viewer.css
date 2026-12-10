@@ -24,7 +24,14 @@ html, body {
 
 /* ---------------------------------------------------------------- scene */
 
-#viewport { position: fixed; inset: 0; transition: right 0.35s ease; }
+#viewport { position: fixed; inset: 0; transition: left 0.35s ease, right 0.35s ease; touch-action: none; cursor: grab; }
+#viewport.panning { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+#viewport.panning :is(.slot, .zhead) { pointer-events: none; }  /* no hover lift under a drag */
+
+/* the reader's zoom and pan: a flat magnifier around the 3D scene */
+.lens { position: absolute; inset: 0; transform-origin: 0 0; }
+.lens.anim { transition: transform 0.3s var(--ease); }
+.lens.fly { transition: transform var(--dur) var(--ease); }
 
 .scene {
   position: absolute;
@@ -170,7 +177,7 @@ svg .rel.k-control    { stroke-width: 1.7; stroke-dasharray: 10 4 2 4; }
    plane lies behind them in z, so only the cards themselves are hit-testable. */
 .scene, .rig, .plane, .floor { pointer-events: none; }
 .slot { pointer-events: auto; }
-.plane.zooming .slot { pointer-events: none; }
+.plane.zooming :is(.slot, .zhead) { pointer-events: none; }
 
 .hit { position: absolute; inset: 0; border-radius: 14px; }
 .slot.has-detail { cursor: zoom-in; }
@@ -297,13 +304,17 @@ svg .rel.k-control    { stroke-width: 1.7; stroke-dasharray: 10 4 2 4; }
 .slot.target .shadow,
 .slot.target .sheet { opacity: 0; }
 
-/* the zoomed card turns into a "portal": its content fades and it melts into the background */
-.slot.portal .card {
-  background: var(--bg-mid);
-  border-color: transparent;
-  border-radius: 0;
-}
+/* the zoomed card turns into a "portal": its text fades so the level inside can
+   show through it. The card face itself stays, so the frame visibly opens up
+   around the next level (a gradient can't be animated, swapping it would flash). */
 .slot.portal .card > * { opacity: 0; }
+/* the same for a block expanded in place: other zones go with the level,
+   the target keeps its frame and the level inside it fades into the new one
+   (zones can sit inside zones, so only frames and headers are hidden) */
+.zframe, .zhead { transition: opacity 0.45s ease; }
+.plane.zooming .zone:not(.target) > :is(.zframe, .zhead),
+.zone.portal > .zhead { opacity: 0; }
+.zone.portal > .zbody { visibility: hidden; }
 
 /* ------------------------------------------------------------------- HUD */
 
@@ -313,14 +324,20 @@ svg .rel.k-control    { stroke-width: 1.7; stroke-dasharray: 10 4 2 4; }
   left: 0;
   right: 0;
   z-index: 10;
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);  /* crumbs | search | hint */
   align-items: center;
   gap: 16px;
   padding: 16px 22px;
   pointer-events: none;
 }
-#crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; pointer-events: auto; }
+.hud-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* one line: earlier crumbs shrink to an ellipsis first, the current one last */
+#crumbs { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0; pointer-events: auto; }
+#crumbs button { flex: 0 1 auto; min-width: 3.2em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#crumbs button[aria-current] { flex-shrink: 0; max-width: 100%; }
+#crumbs button:first-child { flex-shrink: 8; }  /* the long root title gives way before the levels below it */
+#crumbs .sep { flex: none; }
 #crumbs button {
   appearance: none;
   padding: 6px 13px;
@@ -335,7 +352,7 @@ svg .rel.k-control    { stroke-width: 1.7; stroke-dasharray: 10 4 2 4; }
 #crumbs button:hover { color: var(--ink); }
 #crumbs button[aria-current] { color: var(--ink); border-color: color-mix(in srgb, var(--accent) 60%, transparent); cursor: default; }
 #crumbs .sep { color: var(--faint); }
-.hint { color: var(--faint); font-size: 12px; white-space: nowrap; }
+.hint { justify-self: end; max-width: 100%; color: var(--faint); font-size: 12px; text-align: right; line-height: 1.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 kbd {
   font: 11px ui-monospace, monospace;
   padding: 1px 5px;
@@ -350,12 +367,73 @@ kbd {
   z-index: 10;
   max-width: min(560px, calc(100vw - 44px));
   pointer-events: none;
-  transition: opacity 0.4s ease;
+  transition: opacity 0.4s ease, left 0.35s ease;
 }
 #caption.hidden { opacity: 0; }
 #caption .lvl { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
 #caption h1 { margin: 2px 0 4px; font-size: 22px; font-weight: 650; }
 #caption p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+#caption .src {
+  margin-top: 8px;
+  pointer-events: auto;
+  appearance: none;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--edge);
+  background: rgba(13, 20, 38, 0.75);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+#caption .src:hover, #caption .src:focus-visible { color: var(--ink); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+
+#zoom {
+  position: fixed;
+  right: 22px;
+  bottom: 18px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--edge);
+  background: rgba(13, 20, 38, 0.75);
+}
+#zoom button {
+  appearance: none;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+#zoom button[data-zoom="all"] { font-size: 12px; padding: 0 12px; margin-right: 4px; border-right: 1px solid var(--edge); border-radius: 999px 0 0 999px; }
+#zoom button[hidden] { display: none; }
+#zoom button[data-zoom="fit"] { min-width: 56px; font-size: 12px; font-variant-numeric: tabular-nums; }
+#zoom button:hover:not(:disabled) { color: var(--ink); background: rgba(255, 255, 255, 0.07); }
+#zoom button:disabled { opacity: 0.35; cursor: default; }
+#zoom #pointer-toggle { display: grid; place-items: center; margin-left: 4px; border-left: 1px solid var(--edge); border-radius: 0 999px 999px 0; }
+#zoom #pointer-toggle.on { color: #fb7185; }
+#zoom #pointer-toggle[aria-expanded="true"] { color: var(--ink); background: rgba(255, 255, 255, 0.09); }
+#zoom button:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 1px; }
+
+/* Magnified, the drawing runs under the HUD: the caption and hint step aside
+   and what stays gets a solid backing so no text shows through. */
+.hint { transition: opacity 0.3s ease; }
+body.magnified .hint,
+body.magnified #caption { opacity: 0; }
+body.magnified #crumbs button,
+body.magnified #q,
+body.magnified #zoom,
+body.magnified #legend { background: rgba(13, 20, 38, 0.9); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 
 #legend {
   position: fixed;
@@ -459,13 +537,577 @@ kbd {
   cursor: pointer;
 }
 #panel .go:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+#panel .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+#panel .acts .go { margin-top: 0; }
+#panel .go.alt { border-color: var(--edge); background: rgba(255, 255, 255, 0.04); }
+#panel .go.alt:hover { background: rgba(255, 255, 255, 0.09); }
+/* where the facts can be checked: one row per source, kind as a small tag */
+#panel .sources { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--edge); }
+#panel .sources.rel { margin-top: 10px; padding-top: 0; border-top: 0; }
+#panel .sources.rel .hd { margin-top: 6px; font-size: 13px; color: #c6cfdf; }
+#panel .sources ol { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+#panel .sources li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  align-items: baseline;
+  font-size: 12.5px;
+}
+#panel .skind {
+  --sc: #94a3b8;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--sc) 55%, transparent);
+  color: var(--sc);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+#panel .k-live .skind { --sc: #4ade80; }
+#panel .k-code .skind { --sc: #60a5fa; }
+#panel .k-deploy .skind { --sc: #f59e0b; }
+#panel .k-iac .skind { --sc: #a78bfa; }
+#panel .k-doc .skind { --sc: #f472b6; }
+#panel .sref { word-break: break-all; }
+#panel a.sref { color: #93c5fd; font-family: ui-monospace, monospace; font-size: 12px; }
+#panel code.sref { padding: 1px 4px; }
+#panel .snote { grid-column: 2; color: var(--muted); line-height: 1.4; }
 
 @media (max-width: 640px) {
   .hint, #legend { display: none; }
+  .hud { grid-template-columns: minmax(0, 1fr) auto; }
+  #search { width: min(46vw, 220px); }
   #caption h1 { font-size: 18px; }
+  #zoom { bottom: auto; top: 56px; }  /* the caption takes the whole bottom row */
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rig, .card, .slot, .scene, #panel { transition: none; }
+  .rig, .card, .slot, .scene, .lens, #panel { transition: none; }
   svg .rel { animation: none !important; }
 }
+
+/* ------------------------------------------------------------- minimap */
+
+/* Above the zoom buttons, only while magnified. JS sizes it to the window's
+   shape and scales a copy of the level into .mm-world. */
+#minimap {
+  position: fixed;
+  right: 22px;
+  bottom: 66px;
+  z-index: 10;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--edge);
+  background: rgba(13, 20, 38, 0.92);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(6px);
+  transition: opacity 0.25s ease, transform 0.25s ease, visibility 0s 0.25s;
+}
+#minimap.on { opacity: 1; visibility: visible; transform: none; transition: opacity 0.25s ease, transform 0.25s ease; }
+#minimap .mm-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
+/* the part of the level the window shows; everything else is dimmed */
+#minimap .mm-view {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 1.5px solid var(--accent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  box-shadow: 0 0 0 9999px rgba(6, 10, 22, 0.55);
+  cursor: grab;
+}
+#minimap.dragging,
+#minimap.dragging .mm-view { cursor: grabbing; }
+#minimap.anim .mm-view { transition: transform 0.3s var(--ease), width 0.3s var(--ease), height 0.3s var(--ease); }
+
+/* ---------------------------------------------------------- slide tree */
+
+#tree-toggle {
+  pointer-events: auto;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--edge);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  cursor: pointer;
+}
+#tree-toggle:hover { color: var(--ink); }
+#tree-toggle[aria-expanded="true"] { color: var(--ink); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+#tree-toggle:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 2px; }
+body.magnified #tree-toggle { background: rgba(13, 20, 38, 0.9); }
+
+#tree {
+  position: fixed;
+  left: 22px;
+  top: 62px;
+  bottom: 18px;
+  z-index: 15;
+  width: min(280px, calc(100vw - 44px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  border: 1px solid var(--edge);
+  background: rgba(13, 20, 38, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transform: translateX(calc(-100% - 30px));
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.35s ease;
+}
+body.tree-open #tree { opacity: 1; transform: none; }
+@media (min-width: 901px) {
+  body.tree-open #caption { left: 340px; }  /* next to the tree, which the drawing also keeps clear of */
+}
+.tree-head { display: flex; align-items: center; gap: 2px; padding: 12px 10px 6px 16px; }
+.tree-head h2 { margin: 0 auto 0 0; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
+.tree-head .close {
+  appearance: none;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.tree-head .close:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
+.tree-head .fold-all {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.tree-head .fold-all:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
+.tree-head button:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: -1px; }
+#tree ul { list-style: none; margin: 0; padding: 0; }
+#tree .tree-list { flex: 1; overflow: auto; padding: 2px 10px 14px; }
+/* nesting guides: a line down from each parent, a short tick to each child */
+#tree li ul { margin-left: 10px; padding-left: 13px; }
+#tree li.folded > ul { display: none; }
+#tree .row { display: flex; align-items: center; gap: 2px; }
+#tree .twisty {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--faint);
+}
+#tree button.twisty { cursor: pointer; }
+#tree button.twisty:hover { color: var(--ink); background: rgba(255, 255, 255, 0.07); }
+#tree button.twisty svg { transform: rotate(90deg); transition: transform 0.18s ease; }
+#tree li.folded > .row button.twisty svg { transform: none; }
+/* a folded branch that hides the current slide still shows the way to it */
+#tree li.folded > .row .node.on-path { box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 70%, transparent); }
+#tree li li { position: relative; }
+#tree li li::before,
+#tree li li::after { content: ''; position: absolute; left: -13px; border-color: rgba(148, 163, 184, 0.28); border-style: solid; border-width: 0; }
+#tree li li::before { top: 0; bottom: 0; border-left-width: 1px; }
+#tree li li:last-child::before { bottom: auto; height: 17px; }
+#tree li li::after { top: 17px; width: 11px; border-top-width: 1px; }
+#tree li li:not(:has(> ul))::after { width: 26px; }
+#tree .node {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+#tree .node:hover { color: var(--ink); background: rgba(255, 255, 255, 0.05); }
+#tree .node:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: -1px; }
+#tree .node.on-path { color: var(--ink); }
+#tree .node[aria-current] {
+  color: var(--ink);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  cursor: default;
+}
+#tree .dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+#tree .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tree .count { flex: none; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  #minimap, #minimap.on, #minimap.anim .mm-view, #tree, #tree button.twisty svg { transition: none; }
+}
+
+/* ------------------------------------------------------ expanded in place */
+/* A block opened inside its slide: a frame tinted with the block's colour,
+   its header on top and, below, the level it opens at full size. */
+.zone {
+  position: absolute;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+.zframe {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 9%, transparent), color-mix(in srgb, var(--accent) 3%, transparent) 60px),
+    rgba(10, 15, 28, 0.55);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+.zhead {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  pointer-events: auto;
+}
+.zhead .kind { flex: none; }
+.ztitle {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  outline: none;
+}
+.ztitle:hover, .ztitle:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.ztools { display: flex; gap: 4px; flex: none; }
+.zbody { position: absolute; left: 0; top: 50px; transform-origin: 0 0; transform-style: preserve-3d; }
+
+/* the small square buttons on a card's foot and a zone's header */
+.tools { display: flex; gap: 6px; align-items: center; }
+.tool {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  border: 1px solid var(--edge);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  cursor: pointer;
+}
+.tool svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.tool:hover, .tool:focus-visible { color: var(--ink); border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 16%, transparent); outline: none; }
+.zhead .tool { width: 28px; height: 28px; border-radius: 8px; }
+.zhead .tool svg { width: 16px; height: 16px; }
+
+/* while blocks open or close, the script moves everything frame by frame */
+.plane.morphing :is(.slot, .card, .zframe, .zhead) { transition: none !important; }
+.plane.morphing :is(.slot, .zhead) { pointer-events: none; }
+
+/* ------------------------------------------------------------ links ---- */
+/* A linked block stands for something drawn on another slide. The tab on its
+   top edge names the slide that block lives on; the title reads as a link. */
+.via {
+  position: absolute;
+  top: -12px;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px 0 7px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  background: #121b31;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: opacity 0.25s ease, color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+.via svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.via .vlabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.via:hover, .via:focus-visible {
+  color: var(--ink);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 24%, #121b31);
+  outline: none;
+}
+.slot.linked .title {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.slot.linked:hover .title, .slot.linked .card:focus-visible .title { text-decoration-color: var(--accent); }
+/* stand-ins are often drawn faded (context style); full strength under the pointer */
+.slot.linked .card { transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), background 0.4s ease,
+  border-color 0.4s ease, border-radius 0.4s ease, opacity 0.25s ease; }
+.slot.linked:hover .card, .slot.linked .card:focus-within { opacity: 1; }
+
+/* Arriving through a link: the block pulses and the rest of the slide dims. */
+.plane.spotting .slot:not(.spot), .plane.spotting .links { opacity: 0.3; }
+.plane.spotting .zone { opacity: 0.5; transition: opacity 0.45s ease; }
+.slot.spot .card { animation: spot 2.2s ease-out; }
+@keyframes spot {
+  0%, 30% {
+    box-shadow: 0 0 0 2px var(--accent), 0 0 0 9px color-mix(in srgb, var(--accent) 28%, transparent),
+      0 0 46px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  100% { box-shadow: 0 0 0 2px transparent, 0 0 0 16px transparent, 0 0 46px transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slot.spot .card { animation: none; box-shadow: 0 0 0 2px var(--accent); }
+}
+
+/* --------------------------------------------------------------- search */
+/* The box sits in the middle of the header; the list opens under it. */
+#search { position: relative; width: clamp(220px, 26vw, 360px); pointer-events: auto; }
+#search .sicon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--faint); pointer-events: none; }
+#q {
+  width: 100%;
+  height: 32px;
+  padding: 0 34px 0 32px;
+  border-radius: 999px;
+  border: 1px solid var(--edge);
+  background: rgba(13, 20, 38, 0.75);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+#q::placeholder { color: var(--faint); }
+#q::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+#q:focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: rgba(13, 20, 38, 0.95); }
+#search .skey { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--faint); pointer-events: none; }
+#search.open .skey, #q:not(:placeholder-shown) ~ .skey { display: none; }
+#search-results {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max(100%, min(460px, calc(100vw - 32px)));
+  max-height: min(62vh, 540px);
+  overflow: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 12px;
+  border: 1px solid var(--edge);
+  background: rgba(13, 20, 38, 0.97);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+#search.open #search-results { display: block; }
+#search-results .sr-head {
+  padding: 8px 10px 4px;
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+#search-results .sr-opt {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+#search-results .sr-opt[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+#search-results .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+#search-results .sr-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
+#search-results .sr-title { color: var(--ink); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+#search-results .sr-kind { color: var(--accent); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+#search-results .sr-snip { flex-basis: 100%; color: var(--muted); font-size: 11.5px; line-height: 1.35; }
+#search-results .sr-where { color: var(--faint); font-size: 11px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+#search-results .sr-open {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--edge);
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+#search-results .sr-open:hover { color: var(--ink); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+#search-results mark { background: color-mix(in srgb, var(--accent) 32%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+
+/* a block expanded in place, picked out after a search or a link */
+.plane.spotting .zone.spot { opacity: 1; }
+.plane.spotting .zone.spot .slot, .plane.spotting .zone.spot .links { opacity: 1; }
+.zone.spot > .zframe { animation: spot 2.2s ease-out; }
+
+/* -------------------------------------------------------------- pointer */
+/* The presentation pointer replaces the system cursor while it is on. */
+html.pointer-on, html.pointer-on * { cursor: none !important; }
+#pointer, #trail, #spotlight { position: fixed; pointer-events: none; }
+#pointer { left: 0; top: 0; z-index: 1002; will-change: transform; }
+#pointer svg { display: block; width: 100%; height: 100%; overflow: visible; }
+html:not(.pointer-on) #pointer, html.pointer-away #pointer,
+html.pointer-away #trail, html.pointer-away #spotlight { display: none; }
+#pointer.p-laser {
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 16%, #ff4d4d 34%, #e00000 62%, rgba(224, 0, 0, 0) 72%);
+  box-shadow: 0 0 10px 3px rgba(255, 40, 40, 0.75), 0 0 30px 10px rgba(255, 0, 0, 0.3);
+}
+#pointer.p-arrow svg { filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.55)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6)); }
+#pointer.p-hand svg { filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.5)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6)); }
+#pointer.p-stick svg { filter: drop-shadow(3px 5px 4px rgba(0, 0, 0, 0.55)); }
+#pointer.p-spotlight { border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.85); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35); }
+#trail { inset: 0; width: 100vw; height: 100vh; z-index: 1001; }
+#spotlight {
+  --r: 150px;
+  --mx: -999px;
+  --my: -999px;
+  inset: 0;
+  z-index: 1000;
+  display: none;
+  background: radial-gradient(circle at var(--mx) var(--my), transparent calc(var(--r) - 24px), rgba(2, 6, 16, 0.74) var(--r));
+}
+#spotlight.on { display: block; }
+
+#pointer-menu {
+  position: fixed;
+  right: 22px;
+  bottom: 62px;
+  z-index: 1003;  /* above the spotlight, so it stays readable */
+  width: 300px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--edge);
+  background: rgba(13, 20, 38, 0.97);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+#pointer-menu[hidden] { display: none; }
+#pointer-menu .pm-head, #pointer-menu .pm-size > span:first-child {
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+#pointer-menu .pm-head { margin: 0 2px 8px; }
+#pointer-menu .pm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+#pointer-menu .pm-opt {
+  appearance: none;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 8px 4px 7px;
+  border-radius: 10px;
+  border: 1px solid var(--edge);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+}
+#pointer-menu .pm-opt:hover { color: var(--ink); background: rgba(255, 255, 255, 0.07); }
+#pointer-menu .pm-opt[aria-checked="true"] {
+  color: var(--ink);
+  border-color: color-mix(in srgb, #fb7185 70%, transparent);
+  background: color-mix(in srgb, #fb7185 14%, transparent);
+}
+#pointer-menu .pm-opt:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 1px; }
+#pointer-menu .pm-preview { position: relative; width: 44px; height: 40px; display: grid; place-items: center; }
+#pointer-menu .pm-preview svg { max-width: 100%; max-height: 100%; }
+#pointer-menu .pv-none::before {
+  content: '';
+  width: 14px;
+  height: 20px;
+  background: var(--ink);
+  clip-path: polygon(0 0, 0 78%, 26% 60%, 42% 100%, 58% 93%, 42% 56%, 78% 56%);
+}
+#pointer-menu .pv-laser::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 16%, #ff4d4d 34%, #e00000 62%, rgba(224, 0, 0, 0) 72%);
+  box-shadow: 0 0 8px 3px rgba(255, 40, 40, 0.7);
+}
+#pointer-menu .pv-spotlight {
+  border-radius: 8px;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.16) 0 9px, rgba(2, 6, 16, 0.9) 14px);
+}
+#pointer-menu .pv-spotlight::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+}
+#pointer-menu .pm-size { display: grid; grid-template-columns: auto 1fr 3.2em; align-items: center; gap: 10px; margin: 12px 2px 4px; }
+#pointer-menu .pm-size input { width: 100%; accent-color: #fb7185; }
+#pointer-menu .pm-size input:disabled { opacity: 0.35; }
+#pointer-menu .pm-val { color: var(--muted); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+#pointer-menu .pm-foot { margin: 8px 2px 0; color: var(--faint); font-size: 11px; }

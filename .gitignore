@@ -7,3 +7,6 @@ example/.terraform.lock.hcl
 example/terraform.tfstate*
 example/tfplan
 example/site/
+
+# git bundles used to move the repo around
+*.bundle
