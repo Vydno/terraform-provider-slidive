@@ -1,6 +1,6 @@
 terraform {
   required_providers {
-    slidive = { source = "slidive/slidive", version = "~> 0.1" }
+    slidive = { source = "alex011274/slidive", version = "~> 0.1" }
     local   = { source = "hashicorp/local", version = "~> 2.5" }
   }
 }

@@ -74,7 +74,7 @@ func normalize(src string, es []CatalogEntry) error {
 		}
 		for j, m := range e.Match {
 			if !strings.Contains(m, ":") {
-				return fmt.Errorf("%s entry %d: match %q must look like type:<resource type>, aws:..., azure:..., gcp:... or <prefix>:...", src, i, m)
+				return fmt.Errorf("%s entry %d: match %q must look like type:<resource type>, aws:..., azure:..., gcp:... or <prefix>:<rest>", src, i, m)
 			}
 			e.Match[j] = strings.ToLower(strings.TrimSpace(m))
 		}
@@ -227,7 +227,8 @@ func parseARN(ref string) (ParsedRef, bool) {
 	return p, true
 }
 
-// /subscriptions/{sub}[/resourceGroups/{rg}[/providers/{ns}/{type}/{name}[/{type}/{name}...]]]
+// parseAzure reads an Azure resource id of the form
+// /subscriptions/{sub}[/resourceGroups/{rg}[/providers/{ns}/{type}/{name}[/{type}/{name}...]]].
 func parseAzure(ref string) (ParsedRef, bool) {
 	segs := strings.Split(strings.Trim(ref, "/"), "/")
 	if len(segs) < 2 {

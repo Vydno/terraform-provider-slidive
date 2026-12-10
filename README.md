@@ -1,32 +1,47 @@
 # Slidive — прототип
 
-Terraform-провайдер `slidive/slidive` (`terraform-provider-slidive`).
+Terraform-провайдер `alex011274/slidive` (`terraform-provider-slidive`).
 
 Багаторівневі «зумні» схеми інфраструктури з Terraform-коду. Кожен блок на схемі
 клікабельний: камера влітає в нього і показує наступний рівень деталізації.
 
 ```
-example/main.tf ──terraform──▶ provider (data sources) ──▶ files map ──local_file──▶ example/site/
+examples/shop/main.tf ──terraform──▶ provider (data sources) ──▶ files map ──local_file──▶ examples/shop/site/
                                                                      (або aws_s3_object)
 ```
 
 ## Швидкий старт
 
-Потрібні Go ≥ 1.22, Terraform ≥ 1.5 і make.
+Потрібні Go ≥ 1.25, Terraform ≥ 1.5 і make.
 
 ```bash
 make demo      # build → встановлення в локальне дзеркало → terraform init → apply
-open example/site/index.html          # macOS; Linux: xdg-open
+open examples/shop/site/index.html          # macOS; Linux: xdg-open
 ```
 
 Без Go і Terraform: готовий результат лежить у `prebuilt-site/`. Відкрийте
 `prebuilt-site/index.html` у браузері.
 
-Інші цілі: `make plan`, `make test`, `make clean`.
+Інші цілі: `make plan`, `make test`, `make examples`, `make generate`, `make clean`.
 
-Провайдер не опубліковано в реєстрі, тому `make` кладе бінарник у `.mirror/` і
-генерує `dev.tfrc` з `filesystem_mirror` (Terraform бере його через
-`TF_CLI_CONFIG_FILE`). Ваш `~/.terraformrc` не змінюється.
+`make` кладе зібраний бінарник у `.mirror/` і генерує `dev.tfrc` з
+`filesystem_mirror` (Terraform бере його через `TF_CLI_CONFIG_FILE`), тож
+локальна збірка не залежить від реєстру. Ваш `~/.terraformrc` не змінюється.
+
+Після публікації в Terraform Registry провайдер підключається звичайно:
+
+```hcl
+terraform {
+  required_providers {
+    slidive = {
+      source  = "alex011274/slidive"
+      version = "~> 0.1"
+    }
+  }
+}
+```
+
+Документація для реєстру лежить у `docs/` (див. «Розробка і реліз»).
 
 ## Data sources
 
@@ -337,6 +352,51 @@ data "slidive_component" "orders_api" {
   рухаються по видимих слайдах, → розгортає гілку (або заходить у неї), ← згортає (або піднімається
   до батька), Home/End ведуть на перший/останній слайд, `Esc` закриває дерево;
 - позначка хмари з'являється лише там, де хмара змінюється відносно батьківської групи.
+
+## Розробка і реліз
+
+```
+main.go, internal/provider/   провайдер (terraform-plugin-framework, лише data sources)
+viewer/                       viewer, вбудовується в бінарник через go:embed
+templates/, examples/         шаблон головної сторінки docs і приклади для кожного data source
+docs/                         згенерована документація для Terraform Registry (комітиться)
+examples/shop/                повний демо-приклад (`make demo`)
+tools/                        tfplugindocs і copywrite (окремий go.mod)
+```
+
+- `make generate` форматує `examples/` і перегенеровує `docs/` зі схеми провайдера,
+  `templates/` і `examples/`. Після зміни опису атрибутів або прикладів запустіть її і
+  закомітьте `docs/`: CI перевіряє, що вони збігаються.
+- `make examples` проганяє `terraform apply` для прикладів документації з локальною
+  збіркою; CI робить те саме для Terraform 1.13–1.15.
+- `make lint` = `golangci-lint run` (конфіг у `.golangci.yml`).
+
+### Публікація в Terraform Registry
+
+Реліз збирає GoReleaser (`.goreleaser.yml`) у GitHub Actions
+(`.github/workflows/release.yml`) при пуші тега `v*`: zip для кожної платформи,
+`SHA256SUMS`, його GPG-підпис і `terraform-registry-manifest.json` (протокол 6.0).
+
+Один раз:
+
+1. Репозиторій має бути публічним, називатися `terraform-provider-slidive`, а код має бути в `main`.
+2. Створіть GPG-ключ (RSA або DSA, не ECC): `gpg --full-generate-key`.
+3. У Settings → Secrets → Actions додайте `GPG_PRIVATE_KEY`
+   (`gpg --armor --export-secret-keys <ID>`) і `PASSPHRASE`.
+4. Увійдіть на [registry.terraform.io](https://registry.terraform.io) через GitHub,
+   додайте публічний ключ (`gpg --armor --export <ID>`) у User Settings → Signing Keys,
+   потім Publish → Provider і виберіть репозиторій. Реєстр створить вебхук.
+
+Кожен реліз:
+
+```bash
+make generate && git diff --exit-code docs   # docs/ актуальні
+git tag v0.1.0 && git push origin v0.1.0     # тег запускає release.yml
+```
+
+Реєстр підхоплює реліз через вебхук. Опублікований реліз не можна змінювати:
+якщо помилилися, випускайте нову версію. Перевірити збірку без публікації можна так:
+`goreleaser release --snapshot --clean --skip=sign,publish`.
 
 ## Обмеження прототипу
 

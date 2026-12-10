@@ -2,11 +2,13 @@
 /bin/
 /.mirror/
 /dev.tfrc
-example/.terraform/
-example/.terraform.lock.hcl
-example/terraform.tfstate*
-example/tfplan
-example/site/
+examples/shop/.terraform/
+examples/shop/.terraform.lock.hcl
+examples/shop/terraform.tfstate*
+examples/shop/tfplan
+examples/shop/site/
+# goreleaser output
+/dist/
 
 # git bundles used to move the repo around
 *.bundle

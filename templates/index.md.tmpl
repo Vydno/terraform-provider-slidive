@@ -1,0 +1,53 @@
+---
+page_title: "Provider: Slidive"
+description: |-
+  Builds multi-level, zoomable architecture diagrams from Terraform code and renders them as a static site.
+---
+
+# Slidive Provider
+
+Slidive turns Terraform code into an interactive architecture diagram: a static
+site where every block is clickable and the camera flies into it to show the
+next level of detail.
+
+The provider creates nothing in the outside world. It only has data sources:
+
+- `slidive_component`, `slidive_group` and `slidive_relation` describe the blocks, frames and arrows of one slide.
+- `slidive_layout` puts them on a slide (a level of the diagram).
+- `slidive_bundle` builds the site from the top-level slide and returns it as a
+  map of file path ⇒ content.
+
+You decide where the site goes: `local_file` for a local copy, `aws_s3_object`
+(with the same `for_each`) for a bucket, and so on.
+
+Each data source returns a `spec` attribute that you pass on, e.g.
+`components = [data.slidive_component.api.spec]`. A component's `detail` takes the
+`spec` of another layout, which becomes the slide you zoom into.
+
+Set `ref` to a real resource ARN or id (for example `aws_db_instance.orders.arn`)
+and the provider derives the block's kind, cloud, service, title and facts such as
+region and account. When there is no id, `type` (a Terraform resource type) does
+the same. The built-in catalog covers AWS, Azure, GCP, Cloudflare and
+Kubernetes; the provider's `catalog` argument adds your own types.
+
+## Viewer
+
+The generated site has no dependencies and also works from `file://`. It supports:
+
+- drill-down into blocks and expanding a block in place on its slide;
+- zoom, pan and a minimap;
+- a slide tree sidebar (`S`);
+- search across all blocks;
+- a details panel with `description`, `meta` and `sources`;
+- links between slides;
+- a presentation pointer (`P`).
+
+~> **Note** `meta` and `description` end up in the generated site as plain text.
+Do not put secrets there, and do not publish a diagram of private infrastructure
+openly.
+
+## Example Usage
+
+{{ tffile "examples/provider/provider.tf" }}
+
+{{ .SchemaMarkdown | trimspace }}

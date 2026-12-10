@@ -5,11 +5,12 @@ import (
 	"flag"
 	"log"
 
+	"github.com/Alex011274/terraform-provider-slidive/internal/provider"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
-	"github.com/slidive/terraform-provider-slidive/internal/provider"
 )
 
-var version = "0.1.0-dev"
+// version is set by GoReleaser (-X main.version=...) on release builds.
+var version = "dev"
 
 func main() {
 	var debug bool
@@ -17,7 +18,7 @@ func main() {
 	flag.Parse()
 
 	err := providerserver.Serve(context.Background(), provider.New(version), providerserver.ServeOpts{
-		Address: "registry.terraform.io/slidive/slidive",
+		Address: "registry.terraform.io/alex011274/slidive",
 		Debug:   debug,
 	})
 	if err != nil {

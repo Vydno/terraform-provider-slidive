@@ -110,7 +110,7 @@ func (d *styleDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp *da
 	resp.Schema = schema.Schema{
 		Description: "CSS declarations applied to a component card or a layout. Use file(\"x.css\") to load from disk.",
 		Attributes: map[string]schema.Attribute{
-			"name": schema.StringAttribute{Required: true},
+			"name": schema.StringAttribute{Required: true, Description: "Style name, used for diagnostics only."},
 			"css":  schema.StringAttribute{Required: true, Description: "CSS declarations, e.g. \"--accent: #f43f5e;\"."},
 			"spec": specAttr(),
 		},
@@ -356,8 +356,8 @@ func (d *relationDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp 
 		Description: "An arrow between two components (or groups) of the same layout.",
 		Attributes: map[string]schema.Attribute{
 			"from":  schema.StringAttribute{Required: true, Description: "Component or group id (e.g. data.slidive_component.api.id)."},
-			"to":    schema.StringAttribute{Required: true},
-			"label": schema.StringAttribute{Optional: true},
+			"to":    schema.StringAttribute{Required: true, Description: "Component or group id the arrow points to."},
+			"label": schema.StringAttribute{Optional: true, Description: "Text drawn on the arrow; keep it to a few words."},
 			"kind": schema.StringAttribute{Optional: true, Description: "Predefined connection type: sync (request/response, default) | async (event/message) | " +
 				"data (database read/write) | stream (replication/streaming) | network (network path) | dependency (uses/depends on) | control (deploy/management)."},
 			"bidirectional": schema.BoolAttribute{Optional: true, Description: "Arrowheads on both ends."},
@@ -429,9 +429,9 @@ func (d *layoutDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp *d
 	resp.Schema = schema.Schema{
 		Description: "One slide/level: a set of components and the relations between them.",
 		Attributes: map[string]schema.Attribute{
-			"id":          schema.StringAttribute{Required: true},
-			"title":       schema.StringAttribute{Required: true},
-			"description": schema.StringAttribute{Optional: true},
+			"id":          schema.StringAttribute{Required: true, Description: "Slide id: lowercase letters, digits and dashes. Used in viewer URLs and as the target of slidive_component.link."},
+			"title":       schema.StringAttribute{Required: true, Description: "Slide title, shown in the breadcrumbs and the slide tree."},
+			"description": schema.StringAttribute{Optional: true, Description: "Short markdown shown under the slide title."},
 			"components":  schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "Top-level (ungrouped) slidive_component.spec list."},
 			"groups":      schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "Top-level slidive_group.spec list; nested groups come in through their parents."},
 			"relations":   schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "List of slidive_relation.spec; endpoints may be anywhere in the layout, groups included."},
@@ -501,8 +501,8 @@ func (d *groupDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp *da
 		Attributes: mergeAttrs(identityAttrs(true), map[string]schema.Attribute{
 			"id":          schema.StringAttribute{Required: true, Description: "Unique within the layout (shared namespace with components)."},
 			"exposure":    schema.StringAttribute{Optional: true, Description: "public | private — e.g. for subnets; changes the frame colour."},
-			"description": schema.StringAttribute{Optional: true},
-			"meta":        schema.MapAttribute{Optional: true, ElementType: types.StringType},
+			"description": schema.StringAttribute{Optional: true, Description: "Short markdown shown in the details panel of the group."},
+			"meta":        schema.MapAttribute{Optional: true, ElementType: types.StringType, Description: "Key/value facts; merged over facts parsed from ref."},
 			"components":  schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "slidive_component.spec list owned by this group."},
 			"boundary": schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "slidive_component.spec list drawn ON the frame " +
 				"(gateways, load balancers). Place each in a grid cell next to the group; the frame runs through it."},

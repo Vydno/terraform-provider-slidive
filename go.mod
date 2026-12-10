@@ -1,6 +1,6 @@
-module github.com/slidive/terraform-provider-slidive
+module github.com/Alex011274/terraform-provider-slidive
 
-go 1.24.7
+go 1.25.8
 
 require github.com/hashicorp/terraform-plugin-framework v1.13.0
 
