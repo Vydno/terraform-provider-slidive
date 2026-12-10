@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# Tests of release.sh (make test-scripts; CI: the "Scripts" job of test.yml).
-# Each case builds a throwaway repository with a local "origin" and a stub gh
-# that answers the PR lookup from files, so no network is needed. Runs in
-# bash 3.2 (macOS) as well.
-set -euo pipefail
-# "cond && pass || fail" is safe here: pass always succeeds.
+# Tests of release.sh (CI: the "Release script" job of test.yml; locally:
+# bash .github/scripts/release_test.sh). Each case builds a throwaway
+# repository with a local "origin" and a stub gh that answers the PR lookup
+# from files, so no network is needed. Runs in bash 3.2 (macOS) as well.
+#
+# "cond && pass || fail" is safe here: pass always succeeds. The directive
+# must come before the first command to cover the whole file.
 # shellcheck disable=SC2015
+
+set -euo pipefail
 
 script=$(cd "$(dirname "$0")" && pwd)/release.sh
 tmp=$(mktemp -d)
