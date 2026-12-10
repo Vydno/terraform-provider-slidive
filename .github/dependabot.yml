@@ -1,5 +1,11 @@
 # See GitHub's documentation for more information on this file:
 # https://docs.github.com/en/code-security/supply-chain-security/keeping-your-dependencies-updated-automatically/configuration-options-for-dependency-updates
+#
+# The PR titles must be Conventional Commits titles (pr-title.yml, README
+# "Релізи"), hence the prefixes: with include: scope a title reads
+# "fix(deps): bump ...". The provider's own modules go into the binary, so
+# their bumps are fixes and release a patch; the tools module and the actions
+# do not ship and release nothing.
 version: 2
 updates:
   # Maintain dependencies for Go modules
@@ -8,6 +14,9 @@ updates:
     schedule:
       # Check for updates to Go modules every week
       interval: "weekly"
+    commit-message:
+      prefix: "fix"
+      include: "scope"
     groups:
       # Group all terraform-plugin-(go|sdk|framework|testing) dependencies together
       "terraform-plugin":
@@ -17,8 +26,14 @@ updates:
     directory: "/tools"
     schedule:
       interval: "weekly"
+    commit-message:
+      prefix: "build"
+      include: "scope"
   - package-ecosystem: "github-actions"
     directory: "/"
+    commit-message:
+      prefix: "ci"
+      include: "scope"
     groups:
       "github-actions":
         patterns:

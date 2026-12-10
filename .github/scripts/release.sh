@@ -164,11 +164,11 @@ check_title() {
 		summary "Use feat (minor), fix or perf (patch), or mark a breaking change with \`!\` (README, \"Релізи\")."
 		die "The PR title releases nothing, but the PR changes the provider (details in the job summary)"
 	fi
-	if [[ $bump == none ]]; then
-		summary "Title OK: merging this PR releases nothing."
-	else
-		summary "Title OK: merging this PR releases a $bump version (minor instead of major while 0.x)."
-	fi
+	case $bump in
+	none) summary "Title OK: merging this PR releases nothing." ;;
+	major) summary "Title OK: merging this PR releases a major version (minor while the version is 0.x)." ;;
+	*) summary "Title OK: merging this PR releases a $bump version." ;;
+	esac
 }
 
 tag_release() {
