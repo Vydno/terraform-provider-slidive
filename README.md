@@ -1,34 +1,34 @@
-# Slidive — прототип
+# Slidive — prototype
 
-Terraform-провайдер `vydno/slidive` (`terraform-provider-slidive`).
+Terraform provider `vydno/slidive` (`terraform-provider-slidive`).
 
-Багаторівневі «зумні» схеми інфраструктури з Terraform-коду. Кожен блок на схемі
-клікабельний: камера влітає в нього і показує наступний рівень деталізації.
+Multi-level, zoomable infrastructure diagrams from Terraform code. Every block on a
+diagram is clickable: the camera flies into it and shows the next level of detail.
 
 ```
 examples/shop/main.tf ──terraform──▶ provider (data sources) ──▶ files map ──local_file──▶ examples/shop/site/
-                                                                     (або aws_s3_object)
+                                                                     (or aws_s3_object)
 ```
 
-## Швидкий старт
+## Quick start
 
-Потрібні Go ≥ 1.25, Terraform ≥ 1.5 і make.
+Requires Go ≥ 1.25, Terraform ≥ 1.5 and make.
 
 ```bash
-make demo      # build → встановлення в локальне дзеркало → terraform init → apply
+make demo      # build → install into the local mirror → terraform init → apply
 open examples/shop/site/index.html          # macOS; Linux: xdg-open
 ```
 
-Без Go і Terraform: готовий результат лежить у `prebuilt-site/`. Відкрийте
-`prebuilt-site/index.html` у браузері.
+Without Go and Terraform: a ready-made result is in `prebuilt-site/`. Open
+`prebuilt-site/index.html` in a browser.
 
-Інші цілі: `make plan`, `make test`, `make examples`, `make generate`, `make clean`.
+Other targets: `make plan`, `make test`, `make examples`, `make generate`, `make clean`.
 
-`make` кладе зібраний бінарник у `.mirror/` і генерує `dev.tfrc` з
-`filesystem_mirror` (Terraform бере його через `TF_CLI_CONFIG_FILE`), тож
-локальна збірка не залежить від реєстру. Ваш `~/.terraformrc` не змінюється.
+`make` puts the built binary into `.mirror/` and generates `dev.tfrc` with a
+`filesystem_mirror` (Terraform picks it up through `TF_CLI_CONFIG_FILE`), so the
+local build does not depend on the registry. Your `~/.terraformrc` is not changed.
 
-Після публікації в Terraform Registry провайдер підключається звичайно:
+Once published in the Terraform Registry, the provider is used as usual:
 
 ```hcl
 terraform {
@@ -41,62 +41,62 @@ terraform {
 }
 ```
 
-Документація для реєстру лежить у `docs/` (див. «Розробка і реліз»).
+The registry docs live in `docs/` (see "Development and release").
 
 ## Data sources
 
-| Data source | Призначення | Ключові атрибути |
+| Data source | Purpose | Key attributes |
 |---|---|---|
-| `slidive_component` | блок на схемі | `id`, `ref`/`type` (автовизначення), `title`, `kind`, `cloud`, `service`, `description` (mini-markdown), `meta`, `x`/`y` (цілі, сітка), `detail` = layout наступного рівня, `link` = посилання на інший слайд, `style`, `sources` |
-| `slidive_group` | контейнер-власник блоків, може бути вкладеним | `id`, `ref`/`type`, `title`, `kind`, `cloud`, `service`, `exposure`, `components`, `groups` (вкладені), `boundary` (блоки на межі), `meta`, `style`, `sources` |
-| `slidive_relation` | стрілка між блоками **або групами** одного layout | `from`, `to`, `label`, `kind`, `bidirectional`, `style`, `sources` |
-| `slidive_layout` | один рівень / «слайд» | `id`, `title`, `description`, `components` (поза групами), `groups` (верхній рівень), `relations`, `style`, `tilt`, `sources` |
-| `slidive_style` | CSS-декларації для картки, рамки групи, layout або лінії | `name`, `css` (inline або `file("x.css")`) |
-| `slidive_bundle` | збирає сайт | `root`, `title`, `tilt` → `files` (map шлях ⇒ вміст) |
+| `slidive_component` | a block on the diagram | `id`, `ref`/`type` (auto-detection), `title`, `kind`, `cloud`, `service`, `description` (mini-markdown), `meta`, `x`/`y` (integers, grid), `detail` = the next-level layout, `link` = a link to another slide, `style`, `sources` |
+| `slidive_group` | a container that owns blocks, can be nested | `id`, `ref`/`type`, `title`, `kind`, `cloud`, `service`, `exposure`, `components`, `groups` (nested), `boundary` (blocks on the edge), `meta`, `style`, `sources` |
+| `slidive_relation` | an arrow between blocks **or groups** of one layout | `from`, `to`, `label`, `kind`, `bidirectional`, `style`, `sources` |
+| `slidive_layout` | one level / "slide" | `id`, `title`, `description`, `components` (outside groups), `groups` (top level), `relations`, `style`, `tilt`, `sources` |
+| `slidive_style` | CSS declarations for a card, a group frame, a layout or a line | `name`, `css` (inline or `file("x.css")`) |
+| `slidive_bundle` | builds the site | `root`, `title`, `tilt` → `files` (map path ⇒ content) |
 
-Кожен data source повертає `spec`, тобто JSON у типізованому конверті, який
-передається далі: `components = [data.slidive_component.api.spec]`. Якщо передати
-spec не того типу, буде зрозуміла помилка.
+Every data source returns `spec`, a JSON value in a typed envelope that is passed
+on: `components = [data.slidive_component.api.spec]`. Passing a spec of the wrong
+type gives a clear error.
 
-### Нахил полотна (`tilt`)
+### Canvas tilt (`tilt`)
 
-Кут нахилу задається в градусах: від `0` (погляд згори під прямим кутом) до `75`.
+The tilt angle is in degrees: from `0` (looking straight down) to `75`.
 
-За замовчуванням `tilt = 0`, тобто всі рівні пласкі.
+The default is `tilt = 0`, so all levels are flat.
 
 ```hcl
 data "slidive_layout" "platform" {
   ...
-  tilt = 32           # 3D-нахил лише для цього рівня
+  tilt = 32           # 3D tilt for this level only
 }
 
 data "slidive_bundle" "site" {
   root = data.slidive_layout.platform.spec
-  tilt = 32           # нахил для всіх рівнів без власного tilt
+  tilt = 32           # tilt for every level without its own tilt
 }
 ```
 
-Пріоритет: `tilt` рівня, далі `tilt` у bundle, далі `0`. У пласкому вигляді вимкнено
-паралакс і перспективу, тож картки стоять точно у своїх клітинках. Під час показу
-клавіша `T` перемикає всі рівні між пласким виглядом і 3D: пласкі рівні отримують
-нахил 32°, а нахилені стають пласкими.
+Precedence: the level's `tilt`, then the bundle's `tilt`, then `0`. The flat view has
+no parallax or perspective, so cards sit exactly in their grid cells. While presenting,
+the `T` key switches all levels between flat and 3D: flat levels get a 32° tilt, and
+tilted ones become flat.
 
-### Типи, незалежні від хмари, і каталог
+### Cloud-neutral types and the catalog
 
-Кожен елемент описують три незалежні поля:
+Every element is described by three independent fields:
 
-| Поле | Що означає | Від чого залежить |
+| Field | Meaning | What it drives |
 |---|---|---|
-| `kind` | нейтральна роль | форма, колір, легенда |
-| `service` | конкретний сервіс («RDS», «VNet», «Worker») | підпис на картці |
-| `cloud` | `aws`, `azure`, `gcp`, `cloudflare`, `k8s` або своє значення | значок хмари |
+| `kind` | a neutral role | shape, colour, legend |
+| `service` | the concrete service ("RDS", "VNet", "Worker") | the label on the card |
+| `cloud` | `aws`, `azure`, `gcp`, `cloudflare`, `k8s` or a value of your own | the cloud badge |
 
-- Ролі блоків: `service`, `function`, `database`, `cache`, `queue`, `storage`, `gateway`,
+- Block roles: `service`, `function`, `database`, `cache`, `queue`, `storage`, `gateway`,
   `loadbalancer`, `cdn`, `dns`, `security`, `user`, `external`, `generic`.
-- Ролі груп: `account`, `region`, `zone`, `network`, `subnet`, `resource_group`,
-  `cluster`, `boundary`, `external`, `generic`, плюс `exposure = public | private`.
+- Group roles: `account`, `region`, `zone`, `network`, `subnet`, `resource_group`,
+  `cluster`, `boundary`, `external`, `generic`, plus `exposure = public | private`.
 
-Явно задавати ці поля не обов'язково. Їх можна вивести автоматично:
+You do not have to set these fields explicitly. They can be derived:
 
 ```hcl
 data "slidive_component" "db" {
@@ -113,29 +113,29 @@ data "slidive_group" "app" {
 
 data "slidive_component" "zone" {
   id   = "zone"
-  type = "cloudflare_zone"             # id Cloudflare/K8s непрозорі → вказуємо тип ресурсу
+  type = "cloudflare_zone"             # Cloudflare/K8s ids are opaque → give the resource type
 }
 ```
 
-- **`ref`** розуміє:
-  - AWS ARN і короткі EC2 id: `vpc-`, `subnet-`, `igw-`, `nat-`, `i-`, `sg-` тощо;
-  - Azure resource ID;
-  - GCP `projects/...` і self_link.
+- **`ref`** understands:
+  - AWS ARNs and short EC2 ids: `vpc-`, `subnet-`, `igw-`, `nat-`, `i-`, `sg-` and so on;
+  - Azure resource IDs;
+  - GCP `projects/...` paths and self_links.
 
-  З `ref` також беруться регіон, акаунт, підписка чи проєкт і ім'я. Вони потрапляють
-  у `meta`, а ім'я використовується як `title` за замовчуванням.
-- **`type`** — тип Terraform-ресурсу або будь-який ваш власний тип. Якщо задано і
-  `ref`, і `type`, перевага в `type`.
-- **Пріоритет** такий: явне значення, далі каталог, далі `generic` + попередження на
-  `plan` з переліком ключів, які варто додати в каталог.
-- **Вбудований каталог** (`internal/provider/catalog.json`, близько 100 записів)
-  покриває AWS, Azure, GCP, Cloudflare і Kubernetes (разом із `helm_release`).
+  `ref` also yields the region, the account, subscription or project, and the name.
+  They go into `meta`, and the name is the default `title`.
+- **`type`** is a Terraform resource type or any type of your own. When both `ref`
+  and `type` are set, `type` wins.
+- **Precedence**: an explicit value, then the catalog, then `generic` plus a warning on
+  `plan` that lists the keys worth adding to the catalog.
+- **The built-in catalog** (`internal/provider/catalog.json`, about 100 entries)
+  covers AWS, Azure, GCP, Cloudflare and Kubernetes (including `helm_release`).
 
-**Власний каталог** — це JSON-масив записів у блоці провайдера:
+**A custom catalog** is a JSON array of entries in the provider block:
 
 ```hcl
 provider "slidive" {
-  catalog = file("${path.module}/catalog.json")   # або jsonencode([...])
+  catalog = file("${path.module}/catalog.json")   # or jsonencode([...])
 }
 ```
 
@@ -147,39 +147,39 @@ provider "slidive" {
 ]
 ```
 
-- **Ключі `match`:**
-  - `type:<тип>`;
+- **`match` keys:**
+  - `type:<type>`;
   - `aws:<service>[:<resource type>]`;
   - `azure:<namespace>/<type>[/<child>]`;
   - `gcp:[<api>:]<collection>`.
 
-  `*` у кінці ключа робить його запасним шаблоном: наприклад, `type:datadog_*` задає
-  лише хмару.
-- **Пріоритет над вбудованим каталогом.** Власні записи перевіряються першими.
-- **Поля збираються по одному.** Можна перевизначити лише `service`, а `kind` і
-  `cloud` візьмуться з вбудованого запису (так у прикладі зроблено «Kafka (MSK)»).
-- **Помилки в каталозі видно на `plan`**, разом із номером запису.
+  A `*` at the end of a key makes it a fallback pattern: for example, `type:datadog_*`
+  sets only the cloud.
+- **Custom entries take precedence over the built-in catalog.** They are checked first.
+- **Fields are merged one by one.** You can override only `service` and take `kind`
+  and `cloud` from the built-in entry (the example does this for "Kafka (MSK)").
+- **Catalog errors show up on `plan`**, with the entry number.
 
-### Типи зв'язків (`slidive_relation.kind`)
+### Relation kinds (`slidive_relation.kind`)
 
-| kind | вигляд | для чого |
+| kind | look | used for |
 |---|---|---|
-| `sync` *(default)* | суцільна сіра | запит / відповідь (HTTP, gRPC) |
-| `async` | жовтий пунктир, «тече» | подія / повідомлення (queue, pub/sub) |
-| `data` | товста зелена | читання / запис даних (SQL, S3) |
-| `stream` | блакитні точки, «течуть» | реплікація, стрімінг, CDC |
-| `network` | фіолетовий довгий пунктир | мережевий шлях (IGW, NAT, VPN, peering) |
-| `dependency` | тонкий сірий пунктир | «використовує / залежить від» |
-| `control` | рожевий штрих-пунктир | деплой, керування, конфігурація |
+| `sync` *(default)* | solid grey | request / response (HTTP, gRPC) |
+| `async` | yellow dashes, "flowing" | event / message (queue, pub/sub) |
+| `data` | thick green | reading / writing data (SQL, S3) |
+| `stream` | blue dots, "flowing" | replication, streaming, CDC |
+| `network` | purple long dashes | network path (IGW, NAT, VPN, peering) |
+| `dependency` | thin grey dashes | "uses / depends on" |
+| `control` | pink dash-dot | deployment, management, configuration |
 
-`bidirectional = true` малює стрілки з обох кінців. `style` дозволяє перевизначити
-лінію власним CSS (`stroke`, `stroke-dasharray`…). Легенда в правому верхньому
-куті показує лише ті типи, що є на поточному рівні.
+`bidirectional = true` draws arrowheads at both ends. `style` overrides the line with
+your own CSS (`stroke`, `stroke-dasharray`…). The legend in the top right corner shows
+only the kinds present on the current level.
 
-### Групи (`slidive_group`)
+### Groups (`slidive_group`)
 
-Група **володіє** своїми блоками, тож кожен блок належить максимум одній групі.
-Групи вкладаються одна в одну: `account > network > subnet`.
+A group **owns** its blocks, so each block belongs to at most one group.
+Groups nest: `account > network > subnet`.
 
 ```hcl
 data "slidive_group" "vpc" {
@@ -187,72 +187,75 @@ data "slidive_group" "vpc" {
   title    = "10.20.0.0/16"
   ref      = aws_vpc.main.arn                    # → kind=network, service=VPC
   groups   = [data.slidive_group.public.spec, data.slidive_group.app.spec]
-  boundary = [data.slidive_component.igw.spec]   # IGW малюється НА рамці VPC
+  boundary = [data.slidive_component.igw.spec]   # the IGW is drawn ON the VPC frame
 }
 ```
 
-- **`kind`** задає вигляд рамки: `account`, `region`, `zone`, `network`, `subnet`,
-  `resource_group`, `cluster`, `boundary` (межа довіри), `external` (поза нашим
-  периметром), `generic`. `exposure = public | private` фарбує рамку в зелений або синій.
-- **Рамка рахується автоматично** з клітинок учасників. Зазори між колонками й
-  рядками розширюються під кількість вкладених рамок, тож вони не налазять одна на одну.
-- **`boundary`** — елементи «на межі» (IGW, NAT, LB, VPN). Поставте такий блок у
-  клітинку поруч із групою, і рамка пройде через його центр.
-- **Стрілка може вести до групи цілком**, наприклад `CI/CD → prod-account`.
-- Клік по мітці групи відкриває панель з `description`, `meta` і списком учасників.
+- **`kind`** sets the look of the frame: `account`, `region`, `zone`, `network`, `subnet`,
+  `resource_group`, `cluster`, `boundary` (a trust boundary), `external` (outside our
+  perimeter), `generic`. `exposure = public | private` colours the frame green or blue.
+- **The frame is computed automatically** from the members' cells. The gaps between
+  columns and rows widen with the number of nested frames, so frames do not overlap.
+- **`boundary`** holds elements "on the edge" (IGW, NAT, LB, VPN). Put such a block in
+  a cell next to the group, and the frame passes through its centre.
+- **An arrow can point to a whole group**, for example `CI/CD → prod-account`.
+- Clicking a group label opens a panel with its `description`, `meta` and members.
 
-### Посилання між слайдами
+### Links between slides
 
-Коли блок лише позначає щось, що намальовано на іншому слайді (сусідній рівень,
-джерело чи споживач даних), дайте йому `link`, і він стане переходом:
+When a block only stands for something drawn on another slide (a neighbouring level,
+a data source or a consumer), give it a `link` and it becomes a jump:
 
 ```hcl
 data "slidive_component" "event_bus" {
   id    = "events"
   title = "event bus"
   type  = "aws_msk_cluster"
-  # блок "event-bus" на слайді layout'а "orders-api"
+  # the "event-bus" block on the slide of layout "orders-api"
   link  = { layout = "orders-api", component = "event-bus" }
 }
 
 data "slidive_component" "apps" {
   id    = "apps"
   title = "Applications"
-  link  = { layout = "apps" }   # просто слайд, без конкретного блоку
+  link  = { layout = "apps" }   # just a slide, no particular block
 }
 ```
 
-- `layout` — це `id` layout'а рядком, а не посилання на `slidive_layout`: слайди,
-  що посилаються один на одного, дали б цикл у Terraform. Існування перевіряє `slidive_bundle`.
-- З `component` на верхньому краї картки з'являється вкладка з назвою слайду, де живе
-  цей блок (на ній написано заголовок блоку, що відкриває цей слайд, наприклад `orders-api`). Клік на вкладку
-  відкриває той слайд і підсвічує блок. Клік на картку чи заголовок веде до власного
-  слайду блоку, якщо в нього є `detail`; якщо немає, відкриває слайд, де він стоїть, і підсвічує його.
-- Без `component` клік на картку відкриває слайд.
-- `link` і `detail` разом не можна: клік має вести в одне місце.
+- `layout` is the layout's `id` as a string, not a reference to `slidive_layout`:
+  slides that link to each other would make a cycle in Terraform. `slidive_bundle`
+  checks that it exists.
+- With `component`, a tab appears on the top edge of the card, naming the slide where
+  that block lives (it shows the title of the block that opens that slide, for example
+  `orders-api`). Clicking the tab opens that slide and highlights the block. Clicking the
+  card or its title goes to the block's own slide if the block has a `detail`; if not,
+  it opens the slide where the block stands and highlights it.
+- Without `component`, clicking the card opens the slide.
+- `link` and `detail` cannot be combined: a click must lead to one place.
 
-Що перевіряється на `plan`:
-- коли в layout є групи, всі блоки мають `x`/`y`;
-- два блоки не можуть стояти в одній клітинці;
-- `id` унікальні серед блоків і груп;
-- в області групи немає «чужих» блоків;
-- групи-сусіди не перетинаються;
-- `boundary`-блок стоїть поза внутрішньою областю групи;
-- `link` веде на layout цієї ж схеми, а `link.component` є блоком цього layout'а
-  (`slidive_bundle`; у помилці перелічено, що є).
+Checked on `plan`:
+- when a layout has groups, every block has `x`/`y`;
+- two blocks cannot share a cell;
+- `id`s are unique across blocks and groups;
+- a group's area contains no blocks of other groups;
+- neighbouring groups do not overlap;
+- a `boundary` block stands outside the group's inner area;
+- a `link` points to a layout of the same diagram, and `link.component` is a block of
+  that layout (`slidive_bundle`; the error lists the existing ones).
 
-Приклад помилки:
+An example error:
 
 ```
 component "assets" (x=4, y=2) is inside the area of group "vpc" (x 3..5, y 0..2)
 but is not its member; move it or add it to the group
 ```
 
-### Джерела даних (`sources`)
+### Sources (`sources`)
 
-Схема описує систему, що змінюється. `sources` записує для блоку, групи, стрілки чи
-цілого слайду, де перевірити показані факти, найнадійніше джерело першим. З ним людина
-чи агент, що оновлює схему, знає, куди дивитися, і не мусить заново шукати по Terraform:
+A diagram describes a system that keeps changing. For a block, a group, an arrow or a
+whole slide, `sources` records where to verify the facts it shows, the most reliable
+source first. With it, a person or an agent updating the diagram knows where to look
+and does not have to search through the Terraform code again:
 
 ```hcl
 data "slidive_component" "orders_api" {
@@ -267,195 +270,208 @@ data "slidive_component" "orders_api" {
 }
 ```
 
-- `kind` — `live` (працюючий ресурс: read-only команда чи виклик API), `code` (код
-  застосунку), `deploy` (Helm, маніфести, CI), `iac` (Terraform чи інший інфраструктурний
-  код), `doc` (документ або URL);
-- `ref` — де дивитися: команда, `repo[@версія]:шлях[:рядок]` або URL;
-- `note` (необов'язково) — що саме там перевірити.
+- `kind`: `live` (the running resource: a read-only command or API call), `code`
+  (application code), `deploy` (Helm, manifests, CI), `iac` (Terraform or other
+  infrastructure code), `doc` (a document or URL);
+- `ref`: where to look: a command, `repo[@version]:path[:line]` or a URL;
+- `note` (optional): what exactly to check there.
 
-`sources` потрапляє в `spec.json`, тож агент може пройти всю схему, не розбираючи `.tf`.
-У viewer'і джерела блоку чи групи видно внизу панелі `i`, а джерела слайду і його
-стрілок відкриває кнопка «Slide sources» під заголовком рівня. URL стають посиланнями,
-решта показується як код.
+`sources` goes into `spec.json`, so an agent can walk the whole diagram without parsing
+`.tf` files. In the viewer, the sources of a block or group are at the bottom of its `i`
+panel, and the "Slide sources" button under the level title opens the sources of the
+slide and its arrows. URLs become links; anything else is shown as code.
 
-## Чому так
+## Design choices
 
-- **Data sources, а не resources.** Схема нічого не створює у світі, тому вона є
-  чистою функцією. Diff документації видно в plan через зміну вмісту `local_file` / `aws_s3_object`.
-- **Viewer вбудовано в бінарник (`go:embed`).** Версія провайдера дорівнює версії
-  viewer'а, і результат відтворюваний.
-- **Провайдер нічого не пише сам.** Він повертає `files`, а куди їх покласти, вирішує
-  користувач. Для S3 потрібна та сама `for_each` з `aws_s3_object` (+ `content_type`
-  за розширенням).
-- **`meta` приймає будь-які атрибути реальних ресурсів**
-  (`aws_db_instance.x.engine_version`…), тож схема не застаріває. Не кладіть туди
-  секрети і не публікуйте сайт відкрито.
+- **Data sources, not resources.** The diagram creates nothing in the world, so it is
+  a pure function. A change to the docs shows up in the plan as a change to the content
+  of `local_file` / `aws_s3_object`.
+- **The viewer is embedded in the binary (`go:embed`).** The viewer version is the
+  provider version, and the output is reproducible.
+- **The provider writes nothing itself.** It returns `files`, and you decide where to
+  put them. For S3 it is the same `for_each` with `aws_s3_object` (plus a `content_type`
+  by extension).
+- **`meta` takes any attributes of real resources**
+  (`aws_db_instance.x.engine_version`…), so the diagram does not go stale. Do not put
+  secrets there, and do not publish the site openly.
 
 ## Viewer
 
-Без залежностей, класичні `<script>`, тому працює з `file://`. Що вміє:
-- CSS 3D: за замовчуванням вигляд згори, за `tilt > 0` нахилена площина з паралаксом від миші;
-- клік на блок із `detail` запускає політ камери в блок і показ наступного рівня;
-  `Esc` або breadcrumbs повертають назад;
-- розгортання на місці: у блоку з `detail` є кнопка ⊞ (або фокус на блоці й клавіша `E`),
-  яка замість блоку відмальовує зону з його рівнем прямо на поточному слайді. Сусідні
-  блоки розсуваються (рядок і стовпець зони стають ширшими), стрілки, що йшли в блок,
-  тепер ідуть у рамку зони, а блок плавно виростає в зону. Зони вкладаються: блок
-  усередині зони теж можна розгорнути, тож у межах одного слайду можна розкрити все
-  дерево і розглядати його зумом. У шапці зони дві кнопки: ⤢ відкриває її як окремий
-  слайд (рівень стає точно на місце зони, `Esc` повертає назад у розгорнутий вигляд),
-  ⊟ згортає зону назад у блок. Клік на назву зони відкриває панель з описом. Кнопка
-  «Expand all» унизу праворуч (або `E` без фокуса на блоці) розгортає чи згортає все.
-  Розгорнуті зони записуються в адресу (`#/!orders-api,orders-api.order-service`), тож
-  посилання і перезавантаження їх зберігають;
-- клік на блок без `detail` або кнопка `i` відкриває панель з описом, `meta` і `sources`;
-- кнопка «Slide sources» під заголовком рівня (є, коли в слайду чи його стрілок є `sources`)
-  відкриває панель із джерелами слайду та стрілок;
-- блоки з `link` (див. «Посилання між слайдами») мають вкладку з батьківським слайдом,
-  підкреслений заголовок і кнопку ↗; перехід летить через спільний рівень (далекі
-  стрибки йдуть коротким fade), потім блок-ціль пульсує, решта слайду на мить
-  тьмяніє, і фокус клавіатури переходить на нього. `Enter` на картці теж іде за посиланням,
-  а в панелі `i` є ті самі переходи кнопками;
-- deep links: `index.html#/orders-api` (кнопка «назад» у браузері теж працює);
-- легенда показує лише типи з поточного рівня; `L` ховає або показує її;
-- `T` перемикає всі рівні між пласким виглядом і 3D;
-- власний зум і панорама поверх камери: колесо миші, прокрутка або pinch на тачпаді
-  масштабують навколо курсора (50–600 %), перетягування рухає полотно (клік лишається
-  кліком, поки курсор не зрушив на кілька пікселів), два пальці на сенсорному екрані теж
-  працюють. Є кнопки `− 100% +` унизу праворуч (клік на відсоток — назад до 100 %) і клавіші
-  `+` / `-` / `0` та стрілки. Це плаский збільшувач над 3D-сценою, тож нахил і перспектива
-  не змінюються. Кожен рівень відкривається на 100 %, а під час переходу між рівнями зум
-  плавно повертається до 100 % разом із камерою. Полотно не можна відвести далі краю
-  схеми, тож вона не губиться за межами вікна;
-- мінімапа: коли рівень збільшено понад 100 %, у правому нижньому куті з'являється
-  зменшена копія всієї схеми з рамкою видимої області. Рамку можна перетягувати, клік
-  по мапі переносить туди вікно, колесо над мапою масштабує навколо центру вікна;
-- пошук: рядок посередині вгорі (`/` або `Ctrl`/`⌘`+`K`). Порожній запит показує всі блоки
-  схеми, згруповані за слайдами. Набраний текст шукає в назві, `id`, типі, `meta`, назві
-  слайду та описі. Збіги в назві йдуть першими, знайдене підсвічується, а для збігу в
-  описі чи `meta` показано уривок. `↑`/`↓` вибирає, `Enter` переходить на слайд, де стоїть
-  блок, і підсвічує його (як `link`); `Shift+Enter` або ⤢ у рядку відкриває власний слайд
-  блоку, якщо він є. Колесо миші над списком прокручує його, а не масштабує слайд. `Esc` очищає поле, другий `Esc` закриває список. Блоки-заглушки з
-  `link` у список не потрапляють: замість них є блок, на який вони вказують;
-- указка для презентацій: кнопка праворуч від зуму (або `P`) відкриває меню з варіантами
-  «Laser» (червона точка зі слідом, що швидко згасає), «Spotlight» (затемнює все, крім кола
-  навколо курсора), «Arrow» (велика жовта стрілка), «Hand» (рука з пальцем) і «Pointer stick»
-  (шкільна указка), а також повзунок розміру 0.5–3×. Поки указка ввімкнена, системний курсор
-  ховається, але кліки, перетягування й зум працюють як завжди. `P` вмикає й вимикає останню
-  вибрану указку; вибір і розмір зберігаються в браузері (`localStorage`);
-- дерево слайдів: кнопка зліва від breadcrumbs (або клавіша `S`, яка й закриває його) відкриває бічну панель із усіма рівнями
-  та їхньою вкладеністю (поточний рівень і шлях до нього підсвічені, поруч кількість
-  блоків). Клік переходить на будь-який рівень: сусідній крок летить камерою, дальній
-  стрибок робиться швидким переходом. Гілки згортаються шевроном ліворуч від назви, а кнопки в заголовку панелі
-  розгортають усі гілки або згортають усе нижче першого рівня. Згорнуті гілки запам'ятовуються в
-  браузері, а перехід на слайд усередині згорнутої гілки розгортає шлях до нього. Стрілки ↑/↓
-  рухаються по видимих слайдах, → розгортає гілку (або заходить у неї), ← згортає (або піднімається
-  до батька), Home/End ведуть на перший/останній слайд, `Esc` закриває дерево;
-- позначка хмари з'являється лише там, де хмара змінюється відносно батьківської групи.
+No dependencies, plain `<script>` tags, so it works from `file://`. Features:
+- CSS 3D: a top-down view by default; with `tilt > 0`, a tilted plane with mouse parallax;
+- clicking a block with a `detail` flies the camera into the block and shows the next
+  level; `Esc` or the breadcrumbs go back;
+- expand in place: a block with a `detail` has a ⊞ button (or focus the block and press
+  `E`) that draws a zone with its level right on the current slide, in place of the
+  block. Neighbouring blocks move apart (the zone's row and column get wider), arrows
+  that went into the block now go into the zone frame, and the block smoothly grows into
+  the zone. Zones nest: a block inside a zone can be expanded too, so the whole tree can
+  be opened on one slide and explored by zooming. The zone header has two buttons: ⤢
+  opens the zone as a separate slide (the level lands exactly where the zone was, and
+  `Esc` returns to the expanded view), ⊟ collapses the zone back into a block. Clicking
+  the zone name opens a panel with its description. The "Expand all" button at the bottom
+  right (or `E` with no block focused) expands or collapses everything. Expanded zones
+  are stored in the address (`#/!orders-api,orders-api.order-service`), so links and
+  reloads keep them;
+- clicking a block without a `detail`, or its `i` button, opens a panel with the
+  description, `meta` and `sources`;
+- the "Slide sources" button under the level title (shown when the slide or its arrows
+  have `sources`) opens a panel with the sources of the slide and its arrows;
+- blocks with a `link` (see "Links between slides") have a tab naming the parent slide,
+  an underlined title and a ↗ button. The jump flies through the common level (far jumps
+  use a short fade), then the target block pulses, the rest of the slide dims for a
+  moment, and keyboard focus moves to the block. `Enter` on a card also follows the link,
+  and the `i` panel offers the same jumps as buttons;
+- deep links: `index.html#/orders-api` (the browser's back button works too);
+- the legend shows only the kinds on the current level; `L` hides or shows it;
+- `T` switches all levels between flat and 3D;
+- its own zoom and pan on top of the camera: the mouse wheel, scrolling or a touchpad
+  pinch zoom around the cursor (50–600 %), and dragging moves the canvas (a click stays
+  a click until the cursor moves a few pixels); two fingers on a touch screen work too.
+  There are `− 100% +` buttons at the bottom right (clicking the percentage returns to
+  100 %) and the `+` / `-` / `0` and arrow keys. It is a flat magnifier over the 3D scene,
+  so tilt and perspective do not change. Every level opens at 100 %, and moving between
+  levels smoothly brings the zoom back to 100 % together with the camera. The canvas
+  cannot be dragged past the edge of the diagram, so it never gets lost outside the window;
+- minimap: when a level is zoomed past 100 %, a small copy of the whole diagram with a
+  frame for the visible area appears in the bottom right corner. The frame can be
+  dragged, a click on the map moves the view there, and the wheel over the map zooms
+  around the centre of the view;
+- search: a box at the top centre (`/` or `Ctrl`/`⌘`+`K`). An empty query lists all
+  blocks of the diagram, grouped by slide. Typed text is matched against the name, `id`,
+  type, `meta`, slide name and description. Name matches come first, matches are
+  highlighted, and a match in the description or `meta` shows a snippet. `↑`/`↓` select,
+  `Enter` goes to the slide where the block stands and highlights it (like a `link`);
+  `Shift+Enter` or ⤢ in the row opens the block's own slide if it has one. The mouse
+  wheel over the list scrolls it instead of zooming the slide. `Esc` clears the box, and
+  a second `Esc` closes the list. Stand-in blocks with a `link` are not listed; the block
+  they point to is listed instead;
+- presentation pointer: the button to the right of the zoom (or `P`) opens a menu with
+  "Laser" (a red dot with a fast-fading trail), "Spotlight" (dims everything except a
+  circle around the cursor), "Arrow" (a big yellow arrow), "Hand" (a pointing hand) and
+  "Pointer stick" (a classroom pointer), plus a size slider from 0.5× to 3×. While a
+  pointer is on, the system cursor is hidden, but clicks, drags and zoom work as usual.
+  `P` turns the last chosen pointer on and off; the choice and the size are kept in the
+  browser (`localStorage`);
+- slide tree: the button left of the breadcrumbs (or the `S` key, which also closes it)
+  opens a sidebar with all levels and their nesting (the current level and the path to
+  it are highlighted, with the number of blocks next to each). A click goes to any level:
+  a neighbouring step flies the camera, and a far jump uses a quick transition. Branches
+  fold with the chevron left of the name, and the buttons in the panel header expand all
+  branches or fold everything below the first level. Folded branches are remembered in
+  the browser, and going to a slide inside a folded branch unfolds the path to it. `↑`/`↓`
+  move through the visible slides, `→` unfolds a branch (or steps into it), `←` folds it
+  (or goes up to the parent), Home/End go to the first/last slide, and `Esc` closes the tree;
+- the cloud badge appears only where the cloud differs from the parent group's.
 
-## Розробка і реліз
+## Development and release
 
 ```
-main.go, internal/provider/   провайдер (terraform-plugin-framework, лише data sources)
-viewer/                       viewer, вбудовується в бінарник через go:embed
-templates/, examples/         шаблон головної сторінки docs і приклади для кожного data source
-docs/                         згенерована документація для Terraform Registry (комітиться)
-examples/shop/                повний демо-приклад (`make demo`)
-tools/                        tfplugindocs і copywrite (окремий go.mod)
+main.go, internal/provider/   the provider (terraform-plugin-framework, data sources only)
+viewer/                       the viewer, embedded in the binary with go:embed
+templates/, examples/         the docs index template and an example for every data source
+docs/                         generated docs for the Terraform Registry (committed)
+examples/shop/                the full demo (`make demo`)
+tools/                        tfplugindocs and copywrite (a separate go.mod)
 ```
 
-- `make generate` форматує `examples/` і перегенеровує `docs/` зі схеми провайдера,
-  `templates/` і `examples/`. Після зміни опису атрибутів або прикладів запустіть її і
-  закомітьте `docs/`: CI перевіряє, що вони збігаються.
-- `make examples` проганяє `terraform apply` для прикладів документації з локальною
-  збіркою; CI робить те саме для Terraform 1.13–1.15.
-- `make lint` = `golangci-lint run` (конфіг у `.golangci.yml`).
+- `make generate` formats `examples/` and regenerates `docs/` from the provider schema,
+  `templates/` and `examples/`. Run it after changing attribute descriptions or examples,
+  and commit `docs/`: CI checks that it matches.
+- `make examples` runs `terraform apply` on the docs examples with the local build; CI
+  does the same for Terraform 1.13–1.15.
+- `make lint` = `golangci-lint run` (config in `.golangci.yml`).
 
-### Релізи
+### Releases
 
-Зміни потрапляють у `main` лише через PR, і лише squash-злиттям. Реліз — це тег `vX.Y.Z`.
-Тег ніхто не ставить руками: версію визначають заголовки PR, злитих після останнього тега.
-Заголовки пишуться як [Conventional Commits](https://www.conventionalcommits.org):
+Changes reach `main` only through PRs, and only as squash merges. A release is a
+`vX.Y.Z` tag. Nobody tags by hand: the version comes from the titles of the PRs merged
+since the last tag. Titles are written as [Conventional Commits](https://www.conventionalcommits.org):
 
-| Заголовок PR | Реліз |
+| PR title | Release |
 |---|---|
-| `feat!: …`, `fix!: …` (будь-який тип із `!`), `BREAKING CHANGE: …` | major (поки версія 0.x — minor) |
+| `feat!: …`, `fix!: …` (any type with `!`), `BREAKING CHANGE: …` | major (minor while the version is 0.x) |
 | `feat: …`, `feat(viewer): …` | minor |
 | `fix: …`, `perf: …` | patch |
-| `build`, `chore`, `ci`, `docs`, `refactor`, `revert`, `style`, `test` | без релізу |
+| `build`, `chore`, `ci`, `docs`, `refactor`, `revert`, `style`, `test` | no release |
 
-Перший реліз — `v0.1.0`. Якщо злито кілька PR, перемагає найбільший bump.
-Реліз `1.0.0` робиться лише вручну (див. нижче).
+The first release is `v0.1.0`. When several PRs are merged, the largest bump wins.
+Release `1.0.0` is made by hand only (see below).
 
-- **`PR title`** (`.github/workflows/pr-title.yml`) не пропускає PR, якщо його заголовок
-  не відповідає Conventional Commits. Не пропускає він і такий PR, що змінює бінарник
-  провайдера (`main.go`, `go.mod`/`go.sum`, `internal/`, `viewer/`; тести `_test.go` не рахуються),
-  але має тип без релізу: інакше зміна потрапила б у `main` без тега.
-- **`Release`** (`.github/workflows/release.yml`) запускається при кожному пуші в `main`.
-  Він ставить анотований тег, а в повідомлення тега та в GitHub Release записує
-  release notes зі списком PR. У тому ж job GoReleaser збирає й підписує реліз.
-  Окремого workflow на тег немає: тег, запушений з `GITHUB_TOKEN`, інших workflow не запускає.
-  Якщо релізити нічого, job завершується без тега.
-- Вручну: Actions → Release → Run workflow. Порожня версія повторює звичайний запуск.
-  Версія `X.Y.Z` примусово випускає саме її (так робиться `1.0.0`).
-  Версія вже існуючого тега публікує його ще раз, якщо збірка впала.
-- Логіка живе в `.github/scripts/release.sh`. Тести `.github/scripts/release_test.sh`
-  працюють на тимчасових git-репозиторіях із заглушкою `gh`. Мережа їм не потрібна,
-  вони запускаються в CI і локально:
-  `bash .github/scripts/release_test.sh` (bash 3.2 з macOS теж підходить).
-  Подивитися, що вийде, без тега: `GITHUB_REPOSITORY=Vydno/terraform-provider-slidive .github/scripts/release.sh tag --dry-run`
-  (потрібен авторизований `gh`).
+- **`PR title`** (`.github/workflows/pr-title.yml`) rejects a PR whose title is not a
+  Conventional Commits title. It also rejects a PR that changes the provider binary
+  (`main.go`, `go.mod`/`go.sum`, `internal/`, `viewer/`; `_test.go` files do not count)
+  but has a type that releases nothing: otherwise the change would reach `main` without a tag.
+- **`Release`** (`.github/workflows/release.yml`) runs on every push to `main`.
+  It creates an annotated tag and writes release notes with the list of PRs into the tag
+  message and the GitHub Release. GoReleaser builds and signs the release in the same job.
+  There is no separate workflow for the tag: a tag pushed with `GITHUB_TOKEN` does not
+  trigger other workflows. If there is nothing to release, the job ends without a tag.
+- By hand: Actions → Release → Run workflow. An empty version repeats a normal run.
+  A version `X.Y.Z` forces exactly that release (this is how `1.0.0` is made).
+  The version of an existing tag publishes that tag again if its build failed.
+- Dependabot titles its PRs `fix(deps): …` for the provider's Go modules (they ship in
+  the binary, so they release a patch), `build(deps): …` for `tools/` and `ci(deps): …`
+  for the actions (`.github/dependabot.yml`).
+- The logic lives in `.github/scripts/release.sh`. The tests in `.github/scripts/release_test.sh`
+  run on throwaway git repositories with a stub `gh`. They need no network and run in
+  CI and locally: `bash .github/scripts/release_test.sh` (the bash 3.2 of macOS works too).
+  To see what would happen without tagging: `GITHUB_REPOSITORY=Vydno/terraform-provider-slidive .github/scripts/release.sh tag --dry-run`
+  (needs an authenticated `gh`).
 
-### Захист `main` і тегів
+### Protecting `main` and the tags
 
-Правила лежать у `.github/rulesets/` і застосовуються через API:
+The rules live in `.github/rulesets/` and are applied through the API:
 
 ```bash
 gh api -X POST repos/Vydno/terraform-provider-slidive/rulesets --input .github/rulesets/main.json
 gh api -X POST repos/Vydno/terraform-provider-slidive/rulesets --input .github/rulesets/tags.json
 ```
 
-Щоб змінити вже створене правило, викличте `gh api -X PUT …/rulesets/<id> --input …`
-(id покаже `gh api repos/Vydno/terraform-provider-slidive/rulesets`).
+To change a rule that already exists, call `gh api -X PUT …/rulesets/<id> --input …`
+(`gh api repos/Vydno/terraform-provider-slidive/rulesets` shows the ids).
 
-- `main.json`: у `main` не можна пушити напряму, примусово пушити чи видаляти гілку.
-  Злиття тільки через PR, тільки squash, історія лінійна, усі обговорення закриті.
-  Обов'язкові перевірки: `Check PR title`, `Build`, `Docs up to date`,
+- `main.json`: `main` cannot be pushed to directly, force-pushed or deleted. Merges go
+  only through PRs, only as squash merges, with linear history and all conversations
+  resolved. Required checks: `Check PR title`, `Build`, `Docs up to date`,
   `Tests: Terraform 1.13.*`/`1.14.*`/`1.15.*`, `Release script`, `Workflows`.
-  Це назви job-ів. Якщо перейменовуєте job або змінюєте матрицю Terraform,
-  оновіть список у `main.json`.
-- `tags.json`: опублікований тег `v*` не можна видалити чи пересунути, бо реєстр уже
-  зберіг його контрольні суми.
+  These are job names. If you rename a job or change the Terraform matrix, update the
+  list in `main.json`.
+- `tags.json`: a published `v*` tag cannot be deleted or moved, because the registry has
+  already stored its checksums.
 
-Rulesets для приватного репозиторію доступні лише на платних планах GitHub.
-На безкоштовному плані організації вони запрацюють, коли репозиторій стане публічним.
+Rulesets on private repositories need a paid GitHub plan. This repository is public, so
+they work on the organisation's free plan.
 
-### Публікація в Terraform Registry
+### Publishing to the Terraform Registry
 
-Реліз збирає GoReleaser (`.goreleaser.yml`): zip для кожної платформи,
-`SHA256SUMS`, його GPG-підпис і `terraform-registry-manifest.json` (протокол 6.0).
+GoReleaser builds the release (`.goreleaser.yml`): a zip for every platform,
+`SHA256SUMS`, its GPG signature and `terraform-registry-manifest.json` (protocol 6.0).
 
-Один раз:
+Once:
 
-1. Репозиторій має бути публічним, називатися `terraform-provider-slidive`, а код має бути в `main`.
-2. Створіть GPG-ключ (RSA або DSA, не ECC): `gpg --full-generate-key`.
-3. У Settings → Secrets → Actions додайте `GPG_PRIVATE_KEY`
-   (`gpg --armor --export-secret-keys <ID>`) і `PASSPHRASE`.
-4. Увійдіть на [registry.terraform.io](https://registry.terraform.io) через GitHub,
-   додайте публічний ключ (`gpg --armor --export <ID>`) у User Settings → Signing Keys,
-   потім Publish → Provider і виберіть репозиторій. Реєстр створить вебхук.
+1. The repository must be public and named `terraform-provider-slidive`, with the code in `main`.
+2. Create a GPG key (RSA or DSA, not ECC): `gpg --full-generate-key`. Give it the
+   organisation's identity, `Vydno <admin@vydno.app>`, rather than a personal one: the
+   key signs every release of the namespace, and its user ID is public.
+3. In Settings → Secrets and variables → Actions, add `GPG_PRIVATE_KEY`
+   (`gpg --armor --export-secret-keys <ID>`) and `PASSPHRASE`.
+4. Sign in to [registry.terraform.io](https://registry.terraform.io) with GitHub, add the
+   public key (`gpg --armor --export <ID>`) for the `vydno` namespace in User Settings →
+   Signing Keys, then choose Publish → Provider and pick the repository. The registry
+   creates a webhook.
 
-Далі кожен злитий у `main` PR із `feat`/`fix`/`perf` сам випускає реліз (див. «Релізи»).
-Реєстр підхоплює його через вебхук. Опублікований реліз не можна змінювати:
-якщо помилилися, випускайте нову версію. Перевірити збірку без публікації можна так:
-`goreleaser release --snapshot --clean --skip=sign,publish`.
+After that, every PR merged into `main` with `feat`/`fix`/`perf` releases itself (see
+"Releases"), and the registry picks the release up through the webhook. A published
+release cannot be changed: if something is wrong, release a new version. To check the
+build without publishing, run `goreleaser release --snapshot --clean --skip=sign,publish`.
 
-## Обмеження прототипу
+## Prototype limitations
 
-- Розкладка лише по сітці `x`/`y` (авто-сітка тільки для рівнів без груп), стрілки прямі.
-- Позиція є атрибутом блоку, тож блок, перевикористаний на кількох рівнях, стоїть
-  у тій самій клітинці всюди (в прикладі так зроблено з Orders DB та Event bus).
-- Наконечники стрілок беруть колір лінії через SVG `context-stroke`
+- Layout is only the `x`/`y` grid (auto-grid only for levels without groups), and arrows are straight.
+- Position is an attribute of a block, so a block reused on several levels stands in
+  the same cell everywhere (the example does this with Orders DB and Event bus).
+- Arrowheads take the line colour through SVG `context-stroke`
   (Chrome 124+, Firefox, Safari 17.2+).
-- Немає посилань між різними state/проєктами (кореневий «зміст» організації).
-- Під мобільні екрани не оптимізовано (орієнтовано на презентації).
+- No links between different states or projects (an organisation-wide root "table of contents").
+- Not optimised for mobile screens (it is aimed at presentations).

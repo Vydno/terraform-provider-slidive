@@ -2,7 +2,7 @@
 # https://docs.github.com/en/code-security/supply-chain-security/keeping-your-dependencies-updated-automatically/configuration-options-for-dependency-updates
 #
 # The PR titles must be Conventional Commits titles (pr-title.yml, README
-# "Релізи"), hence the prefixes: with include: scope a title reads
+# "Releases"), hence the prefixes: with include: scope a title reads
 # "fix(deps): bump ...". The provider's own modules go into the binary, so
 # their bumps are fixes and release a patch; the tools module and the actions
 # do not ship and release nothing.

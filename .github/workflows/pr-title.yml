@@ -1,7 +1,7 @@
 # Rejects a PR whose title would not release what it changes. The release
 # (release.yml) takes the bump from the PR title, so a title such as
 # "update viewer" would merge a provider change that no tag points to. Rules:
-# .github/scripts/release.sh and README "Релізи".
+# .github/scripts/release.sh and README "Releases".
 #
 # Re-runs on "edited" (title fixed) and "synchronize" (a push can make a PR
 # that changed only docs start changing the provider).

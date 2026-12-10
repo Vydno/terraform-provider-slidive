@@ -1,6 +1,6 @@
 # Releases the provider. A push to main tags vX.Y.Z when the titles of the
 # PRs merged since the last tag ask for a release (.github/scripts/release.sh,
-# README "Релізи"), and the same run builds, signs and publishes that tag as a
+# README "Releases"), and the same run builds, signs and publishes that tag as a
 # GitHub release in the layout the Terraform Registry reads. Both happen in
 # one job: a tag pushed with GITHUB_TOKEN does not start other workflows, so
 # an "on: push: tags" workflow would never see it.

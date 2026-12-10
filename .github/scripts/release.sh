@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Release rules of terraform-provider-slidive. A release is a git tag vX.Y.Z;
 # its bump comes from the titles of the pull requests merged into main since
-# the last tag, written as Conventional Commits (README, "Релізи"):
+# the last tag, written as Conventional Commits (README, "Releases"):
 #
 #   any type with "!" (feat!: …), BREAKING CHANGE: …   major (minor while 0.x)
 #   feat: …                                             minor
@@ -153,7 +153,7 @@ check_title() {
 	bump=$(bump_of "$title")
 	if [[ $bump == invalid ]]; then
 		summary "The PR title is not a Conventional Commits title: \`$title\`."
-		summary "Write it as \`<type>[(scope)][!]: <description>\`, type one of ${TYPES//|/, } (README, \"Релізи\")."
+		summary "Write it as \`<type>[(scope)][!]: <description>\`, type one of ${TYPES//|/, } (README, \"Releases\")."
 		die "The PR title is not a Conventional Commits title (details in the job summary)"
 	fi
 	git rev-parse --verify --quiet "$base^{commit}" >/dev/null ||
@@ -161,7 +161,7 @@ check_title() {
 	changed=$(git diff --name-only --no-renames "$base" HEAD | shipped)
 	if [[ -n $changed && $bump == none ]]; then
 		summary "This PR changes the provider binary (${changed//$'\n'/, }), so merging it must release a version, but the title \`$title\` releases nothing."
-		summary "Use feat (minor), fix or perf (patch), or mark a breaking change with \`!\` (README, \"Релізи\")."
+		summary "Use feat (minor), fix or perf (patch), or mark a breaking change with \`!\` (README, \"Releases\")."
 		die "The PR title releases nothing, but the PR changes the provider (details in the job summary)"
 	fi
 	case $bump in
