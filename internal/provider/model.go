@@ -17,6 +17,15 @@ type Style struct {
 	CSS  string `json:"css"`
 }
 
+// Source says where a fact on the diagram comes from, so whoever updates the
+// diagram (a person or an agent) knows where to check it: the running resource,
+// the application code, the deployment or infrastructure code, or a document.
+type Source struct {
+	Kind string `json:"kind"`
+	Ref  string `json:"ref"`
+	Note string `json:"note,omitempty"`
+}
+
 type Component struct {
 	ID          string            `json:"id"`
 	Title       string            `json:"title"`
@@ -29,6 +38,17 @@ type Component struct {
 	Y           *int64            `json:"y,omitempty"`
 	Style       *Style            `json:"style,omitempty"`
 	Detail      *Layout           `json:"detail,omitempty"`
+	Link        *Link             `json:"link,omitempty"`
+	Sources     []Source          `json:"sources,omitempty"`
+}
+
+// Link points a block at a slide elsewhere in the diagram, or at one block on
+// that slide: for boxes that stand for something drawn on a neighbouring slide.
+// The layout is named by id (a string, not a reference: slides that link to
+// each other would make a dependency cycle); BuildSite checks that it exists.
+type Link struct {
+	Layout    string `json:"layout"`
+	Component string `json:"component,omitempty"`
 }
 
 // Group is a container that owns components (e.g. account > VPC > subnet).
@@ -46,15 +66,17 @@ type Group struct {
 	Components  []Component       `json:"components"`
 	Boundary    []Component       `json:"boundary"`
 	Groups      []Group           `json:"groups"`
+	Sources     []Source          `json:"sources,omitempty"`
 }
 
 type Relation struct {
-	From          string `json:"from"`
-	To            string `json:"to"`
-	Label         string `json:"label,omitempty"`
-	Kind          string `json:"kind"`
-	Bidirectional bool   `json:"bidirectional,omitempty"`
-	Style         *Style `json:"style,omitempty"`
+	From          string   `json:"from"`
+	To            string   `json:"to"`
+	Label         string   `json:"label,omitempty"`
+	Kind          string   `json:"kind"`
+	Bidirectional bool     `json:"bidirectional,omitempty"`
+	Style         *Style   `json:"style,omitempty"`
+	Sources       []Source `json:"sources,omitempty"`
 }
 
 type Layout struct {
@@ -66,6 +88,7 @@ type Layout struct {
 	Relations   []Relation  `json:"relations"`
 	Style       *Style      `json:"style,omitempty"`
 	Tilt        *float64    `json:"tilt,omitempty"` // degrees; 0 = straight top-down view
+	Sources     []Source    `json:"sources,omitempty"`
 }
 
 const maxTilt = 75
@@ -87,7 +110,22 @@ var (
 		"boundary", "external", "generic"}
 	exposures    = []string{"public", "private"}
 	relationKind = []string{"sync", "async", "data", "stream", "network", "dependency", "control"}
+	// Where a fact can be checked: the running resource, application code,
+	// deployment config (Helm, manifests, CI), infrastructure code, a document.
+	sourceKind = []string{"live", "code", "deploy", "iac", "doc"}
 )
+
+func validSources(ss []Source) error {
+	for i, s := range ss {
+		if err := oneOf(fmt.Sprintf("sources[%d].kind", i), s.Kind, sourceKind); err != nil {
+			return err
+		}
+		if strings.TrimSpace(s.Ref) == "" {
+			return fmt.Errorf("sources[%d].ref must not be empty", i)
+		}
+	}
+	return nil
+}
 
 type envelope struct {
 	Type string          `json:"type"`
@@ -137,6 +175,22 @@ func (c *Component) validate() error {
 	if strings.TrimSpace(c.Title) == "" {
 		return fmt.Errorf("title must not be empty")
 	}
+	if c.Link != nil {
+		if c.Detail != nil {
+			return fmt.Errorf("component %q has both detail and link; a click can only open one of them", c.ID)
+		}
+		if err := validSlug("link.layout", c.Link.Layout); err != nil {
+			return err
+		}
+		if c.Link.Component != "" {
+			if err := validSlug("link.component", c.Link.Component); err != nil {
+				return err
+			}
+		}
+	}
+	if err := validSources(c.Sources); err != nil {
+		return err
+	}
 	return oneOf("kind", c.Kind, componentKind)
 }
 
@@ -158,10 +212,13 @@ func (g *Group) validate() error {
 	if len(g.Components) == 0 && len(g.Groups) == 0 {
 		return fmt.Errorf("group %q must contain at least one component or nested group (boundary alone is not enough)", g.ID)
 	}
-	return nil
+	return validSources(g.Sources)
 }
 
 func (r *Relation) validate() error {
+	if err := validSources(r.Sources); err != nil {
+		return err
+	}
 	return oneOf("kind", r.Kind, relationKind)
 }
 
@@ -210,6 +267,9 @@ func (l *Layout) validate() error {
 		return err
 	}
 	if err := validTilt(l.Tilt); err != nil {
+		return err
+	}
+	if err := validSources(l.Sources); err != nil {
 		return err
 	}
 	if len(l.Components) == 0 && len(l.Groups) == 0 {

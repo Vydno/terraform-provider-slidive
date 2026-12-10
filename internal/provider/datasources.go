@@ -58,6 +58,39 @@ func setSpec(ctx context.Context, kind string, v any, target *types.String, stat
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
+// -------------------------------------------------------------- sources
+
+type sourceModel struct {
+	Kind types.String `tfsdk:"kind"`
+	Ref  types.String `tfsdk:"ref"`
+	Note types.String `tfsdk:"note"`
+}
+
+func sourcesAttr() schema.ListNestedAttribute {
+	return schema.ListNestedAttribute{Optional: true,
+		Description: "Where the facts shown for this element can be checked, most trustworthy first; " +
+			"for whoever updates the diagram later (a person or an agent).",
+		NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
+			"kind": schema.StringAttribute{Required: true, Description: "live (the running resource) | code (application code) | " +
+				"deploy (Helm chart, manifests, CI) | iac (Terraform or other infrastructure code) | doc (a document or URL)."},
+			"ref": schema.StringAttribute{Required: true, Description: "Where to look: a read-only command or API call, " +
+				"repo:path:line, or a URL."},
+			"note": schema.StringAttribute{Optional: true, Description: "What to check there."},
+		}},
+	}
+}
+
+func toSources(in []sourceModel) []Source {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]Source, len(in))
+	for i, s := range in {
+		out[i] = Source{Kind: s.Kind.ValueString(), Ref: s.Ref.ValueString(), Note: s.Note.ValueString()}
+	}
+	return out
+}
+
 // ---------------------------------------------------------------- style
 
 type styleDS struct{}
@@ -204,20 +237,26 @@ func mergeAttrs(a, b map[string]schema.Attribute) map[string]schema.Attribute {
 
 type componentDS struct{ catalogHolder }
 type componentModel struct {
-	ID          types.String `tfsdk:"id"`
-	Ref         types.String `tfsdk:"ref"`
-	Type        types.String `tfsdk:"type"`
-	Title       types.String `tfsdk:"title"`
-	Kind        types.String `tfsdk:"kind"`
-	Cloud       types.String `tfsdk:"cloud"`
-	Service     types.String `tfsdk:"service"`
-	Description types.String `tfsdk:"description"`
-	Meta        types.Map    `tfsdk:"meta"`
-	X           types.Int64  `tfsdk:"x"`
-	Y           types.Int64  `tfsdk:"y"`
-	Detail      types.String `tfsdk:"detail"`
-	Style       types.String `tfsdk:"style"`
-	Spec        types.String `tfsdk:"spec"`
+	ID          types.String  `tfsdk:"id"`
+	Ref         types.String  `tfsdk:"ref"`
+	Type        types.String  `tfsdk:"type"`
+	Title       types.String  `tfsdk:"title"`
+	Kind        types.String  `tfsdk:"kind"`
+	Cloud       types.String  `tfsdk:"cloud"`
+	Service     types.String  `tfsdk:"service"`
+	Description types.String  `tfsdk:"description"`
+	Meta        types.Map     `tfsdk:"meta"`
+	X           types.Int64   `tfsdk:"x"`
+	Y           types.Int64   `tfsdk:"y"`
+	Detail      types.String  `tfsdk:"detail"`
+	Link        *linkModel    `tfsdk:"link"`
+	Style       types.String  `tfsdk:"style"`
+	Sources     []sourceModel `tfsdk:"sources"`
+	Spec        types.String  `tfsdk:"spec"`
+}
+type linkModel struct {
+	Layout    types.String `tfsdk:"layout"`
+	Component types.String `tfsdk:"component"`
 }
 
 func NewComponentDataSource() datasource.DataSource { return &componentDS{} }
@@ -236,8 +275,18 @@ func (d *componentDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp
 			"x":           schema.Int64Attribute{Optional: true, Description: "Grid column. Auto-placed when omitted (required when the layout has groups)."},
 			"y":           schema.Int64Attribute{Optional: true, Description: "Grid row."},
 			"detail":      schema.StringAttribute{Optional: true, Description: "slidive_layout.spec shown when the component is zoomed into."},
-			"style":       schema.StringAttribute{Optional: true, Description: "slidive_style.spec"},
-			"spec":        specAttr(),
+			"link": schema.SingleNestedAttribute{Optional: true,
+				Description: "For a box that stands for something drawn on another slide: the card gets a tab that opens that slide, " +
+					"and a click goes to the linked block (its own slide when it has one, else its slide with the block highlighted). " +
+					"Not together with detail.",
+				Attributes: map[string]schema.Attribute{
+					"layout": schema.StringAttribute{Required: true, Description: "id of the slidive_layout to open, as a plain string " +
+						"(slides that link to each other would make a reference cycle). Checked by slidive_bundle."},
+					"component": schema.StringAttribute{Optional: true, Description: "id of a block on that layout to show."},
+				}},
+			"style":   schema.StringAttribute{Optional: true, Description: "slidive_style.spec"},
+			"sources": sourcesAttr(),
+			"spec":    specAttr(),
 		}),
 	}
 }
@@ -256,7 +305,7 @@ func (d *componentDS) Read(ctx context.Context, req datasource.ReadRequest, resp
 		m.Kind, m.Cloud, m.Service, m.Title, userMeta, false, &resp.Diagnostics)
 	c := Component{
 		ID: m.ID.ValueString(), Title: idt.Title, Kind: idt.Kind, Cloud: idt.Cloud, Service: idt.Service,
-		Description: m.Description.ValueString(), Meta: idt.Meta,
+		Description: m.Description.ValueString(), Meta: idt.Meta, Sources: toSources(m.Sources),
 	}
 	if !m.X.IsNull() {
 		v := m.X.ValueInt64()
@@ -267,6 +316,9 @@ func (d *componentDS) Read(ctx context.Context, req datasource.ReadRequest, resp
 		c.Y = &v
 	}
 	c.Detail = decodeOptional[Layout]("layout", m.Detail, "detail", &resp.Diagnostics)
+	if m.Link != nil {
+		c.Link = &Link{Layout: m.Link.Layout.ValueString(), Component: m.Link.Component.ValueString()}
+	}
 	c.Style = decodeOptional[Style]("style", m.Style, "style", &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
@@ -283,13 +335,14 @@ func (d *componentDS) Read(ctx context.Context, req datasource.ReadRequest, resp
 
 type relationDS struct{}
 type relationModel struct {
-	From          types.String `tfsdk:"from"`
-	To            types.String `tfsdk:"to"`
-	Label         types.String `tfsdk:"label"`
-	Kind          types.String `tfsdk:"kind"`
-	Bidirectional types.Bool   `tfsdk:"bidirectional"`
-	Style         types.String `tfsdk:"style"`
-	Spec          types.String `tfsdk:"spec"`
+	From          types.String  `tfsdk:"from"`
+	To            types.String  `tfsdk:"to"`
+	Label         types.String  `tfsdk:"label"`
+	Kind          types.String  `tfsdk:"kind"`
+	Bidirectional types.Bool    `tfsdk:"bidirectional"`
+	Style         types.String  `tfsdk:"style"`
+	Sources       []sourceModel `tfsdk:"sources"`
+	Spec          types.String  `tfsdk:"spec"`
 }
 
 func NewRelationDataSource() datasource.DataSource { return &relationDS{} }
@@ -309,6 +362,7 @@ func (d *relationDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp 
 				"data (database read/write) | stream (replication/streaming) | network (network path) | dependency (uses/depends on) | control (deploy/management)."},
 			"bidirectional": schema.BoolAttribute{Optional: true, Description: "Arrowheads on both ends."},
 			"style":         schema.StringAttribute{Optional: true, Description: "slidive_style.spec; CSS for the SVG line, e.g. \"stroke: #f43f5e;\"."},
+			"sources":       sourcesAttr(),
 			"spec":          specAttr(),
 		},
 	}
@@ -321,7 +375,7 @@ func (d *relationDS) Read(ctx context.Context, req datasource.ReadRequest, resp 
 		return
 	}
 	r := Relation{From: m.From.ValueString(), To: m.To.ValueString(), Label: m.Label.ValueString(),
-		Kind: m.Kind.ValueString(), Bidirectional: m.Bidirectional.ValueBool()}
+		Kind: m.Kind.ValueString(), Bidirectional: m.Bidirectional.ValueBool(), Sources: toSources(m.Sources)}
 	if r.Kind == "" {
 		r.Kind = "sync"
 	}
@@ -330,7 +384,7 @@ func (d *relationDS) Read(ctx context.Context, req datasource.ReadRequest, resp 
 		return
 	}
 	if err := r.validate(); err != nil {
-		resp.Diagnostics.AddAttributeError(path.Root("kind"), "Invalid slidive_relation", err.Error())
+		resp.Diagnostics.AddError("Invalid slidive_relation", err.Error())
 		return
 	}
 	setSpec(ctx, "relation", r, &m.Spec, &m, resp)
@@ -348,6 +402,7 @@ type layoutModel struct {
 	Relations   types.List    `tfsdk:"relations"`
 	Style       types.String  `tfsdk:"style"`
 	Tilt        types.Float64 `tfsdk:"tilt"`
+	Sources     []sourceModel `tfsdk:"sources"`
 	Spec        types.String  `tfsdk:"spec"`
 }
 
@@ -382,6 +437,7 @@ func (d *layoutDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp *d
 			"relations":   schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "List of slidive_relation.spec; endpoints may be anywhere in the layout, groups included."},
 			"style":       schema.StringAttribute{Optional: true, Description: "slidive_style.spec"},
 			"tilt":        tiltAttr("Canvas tilt in degrees for this level: 0 = straight top-down view, up to 75. Defaults to slidive_bundle.tilt, else 0."),
+			"sources":     sourcesAttr(),
 			"spec":        specAttr(),
 		},
 	}
@@ -393,7 +449,8 @@ func (d *layoutDS) Read(ctx context.Context, req datasource.ReadRequest, resp *d
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	l := Layout{ID: m.ID.ValueString(), Title: m.Title.ValueString(), Description: m.Description.ValueString()}
+	l := Layout{ID: m.ID.ValueString(), Title: m.Title.ValueString(), Description: m.Description.ValueString(),
+		Sources: toSources(m.Sources)}
 	l.Components = decodeList[Component](ctx, "component", m.Components, "components", &resp.Diagnostics)
 	l.Groups = decodeList[Group](ctx, "group", m.Groups, "groups", &resp.Diagnostics)
 	l.Relations = decodeList[Relation](ctx, "relation", m.Relations, "relations", &resp.Diagnostics)
@@ -413,21 +470,22 @@ func (d *layoutDS) Read(ctx context.Context, req datasource.ReadRequest, resp *d
 
 type groupDS struct{ catalogHolder }
 type groupModel struct {
-	ID          types.String `tfsdk:"id"`
-	Ref         types.String `tfsdk:"ref"`
-	Type        types.String `tfsdk:"type"`
-	Title       types.String `tfsdk:"title"`
-	Kind        types.String `tfsdk:"kind"`
-	Cloud       types.String `tfsdk:"cloud"`
-	Service     types.String `tfsdk:"service"`
-	Exposure    types.String `tfsdk:"exposure"`
-	Description types.String `tfsdk:"description"`
-	Meta        types.Map    `tfsdk:"meta"`
-	Components  types.List   `tfsdk:"components"`
-	Boundary    types.List   `tfsdk:"boundary"`
-	Groups      types.List   `tfsdk:"groups"`
-	Style       types.String `tfsdk:"style"`
-	Spec        types.String `tfsdk:"spec"`
+	ID          types.String  `tfsdk:"id"`
+	Ref         types.String  `tfsdk:"ref"`
+	Type        types.String  `tfsdk:"type"`
+	Title       types.String  `tfsdk:"title"`
+	Kind        types.String  `tfsdk:"kind"`
+	Cloud       types.String  `tfsdk:"cloud"`
+	Service     types.String  `tfsdk:"service"`
+	Exposure    types.String  `tfsdk:"exposure"`
+	Description types.String  `tfsdk:"description"`
+	Meta        types.Map     `tfsdk:"meta"`
+	Components  types.List    `tfsdk:"components"`
+	Boundary    types.List    `tfsdk:"boundary"`
+	Groups      types.List    `tfsdk:"groups"`
+	Style       types.String  `tfsdk:"style"`
+	Sources     []sourceModel `tfsdk:"sources"`
+	Spec        types.String  `tfsdk:"spec"`
 }
 
 func NewGroupDataSource() datasource.DataSource { return &groupDS{} }
@@ -448,9 +506,10 @@ func (d *groupDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp *da
 			"components":  schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "slidive_component.spec list owned by this group."},
 			"boundary": schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "slidive_component.spec list drawn ON the frame " +
 				"(gateways, load balancers). Place each in a grid cell next to the group; the frame runs through it."},
-			"groups": schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "Nested slidive_group.spec list."},
-			"style":  schema.StringAttribute{Optional: true, Description: "slidive_style.spec applied to the frame."},
-			"spec":   specAttr(),
+			"groups":  schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "Nested slidive_group.spec list."},
+			"style":   schema.StringAttribute{Optional: true, Description: "slidive_style.spec applied to the frame."},
+			"sources": sourcesAttr(),
+			"spec":    specAttr(),
 		}),
 	}
 }
@@ -470,6 +529,7 @@ func (d *groupDS) Read(ctx context.Context, req datasource.ReadRequest, resp *da
 	g := Group{
 		ID: m.ID.ValueString(), Title: idt.Title, Kind: idt.Kind, Cloud: idt.Cloud, Service: idt.Service,
 		Exposure: m.Exposure.ValueString(), Description: m.Description.ValueString(), Meta: idt.Meta,
+		Sources: toSources(m.Sources),
 	}
 	g.Components = decodeList[Component](ctx, "component", m.Components, "components", &resp.Diagnostics)
 	g.Boundary = decodeList[Component](ctx, "component", m.Boundary, "boundary", &resp.Diagnostics)
