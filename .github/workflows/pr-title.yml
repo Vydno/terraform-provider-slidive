@@ -1,0 +1,36 @@
+# Rejects a PR whose title would not release what it changes. The release
+# (release.yml) takes the bump from the PR title, so a title such as
+# "update viewer" would merge a provider change that no tag points to. Rules:
+# .github/scripts/release.sh and README "Релізи".
+#
+# Re-runs on "edited" (title fixed) and "synchronize" (a push can make a PR
+# that changed only docs start changing the provider).
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  check:
+    name: Check PR title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      # The PR's merge commit: its first parent is the base branch, so the
+      # script compares exactly what merging adds.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      # The title is user input: it goes in through the environment, never
+      # into the script text.
+      - name: Check the title against the release rules
+        run: .github/scripts/release.sh check-title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}

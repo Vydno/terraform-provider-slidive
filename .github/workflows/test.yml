@@ -1,26 +1,31 @@
-# Build, lint, docs and example checks for every pull request and push.
-# Based on hashicorp/terraform-provider-scaffolding-framework.
+# Build, lint, docs and example checks for every pull request and for main.
+# Based on hashicorp/terraform-provider-scaffolding-framework. The job names
+# are the required status checks of main (.github/rulesets/main.json): keep
+# them in sync when renaming a job or changing the Terraform matrix.
 name: Tests
 
 on:
   pull_request:
-    paths-ignore:
-      - 'README.md'
   push:
-    paths-ignore:
-      - 'README.md'
+    branches: [main]
 
-# Testing only needs permissions to read the repository contents.
-permissions:
-  contents: read
+permissions: {}
+
+concurrency:
+  group: '${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}'
+  cancel-in-progress: true
 
 jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: 'go.mod'
@@ -37,8 +42,13 @@ jobs:
   generate:
     name: Docs up to date
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: 'go.mod'
@@ -59,6 +69,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -68,6 +80,8 @@ jobs:
           - '1.15.*'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: 'go.mod'
@@ -81,3 +95,44 @@ jobs:
         timeout-minutes: 10
       - run: make examples
         timeout-minutes: 5
+
+  # The release rules: the script's tests run against throwaway repositories
+  # with a stub gh, so they need no token and no network.
+  release-script:
+    name: Release script
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: shellcheck .github/scripts/*.sh
+      - run: .github/scripts/release_test.sh
+
+  # The workflows themselves: syntax, expressions, the shell in run: blocks
+  # (actionlint) and security issues such as template injection (zizmor).
+  workflows:
+    name: Workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run actionlint
+        uses: raven-actions/actionlint@3d39aea434753780c3b3d4a1a31c854b4dbf49d7 # v2.2.0
+        with:
+          version: '1.7.12'
+          shellcheck: true
+          pyflakes: false
+      - name: Run zizmor
+        uses: zizmorcore/zizmor-action@cc914d7f3750a2d13d75c7f184a1060aa0e9d482 # v0.6.4
+        with:
+          version: '1.30.1'
+          # Plain output + annotations; SARIF upload would need security-events: write.
+          advanced-security: false
+          annotations: true

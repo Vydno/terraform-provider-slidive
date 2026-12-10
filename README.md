@@ -371,10 +371,68 @@ tools/                        tfplugindocs і copywrite (окремий go.mod)
   збіркою; CI робить те саме для Terraform 1.13–1.15.
 - `make lint` = `golangci-lint run` (конфіг у `.golangci.yml`).
 
+### Релізи
+
+Зміни потрапляють у `main` лише через PR, і лише squash-злиттям. Реліз — це тег `vX.Y.Z`.
+Тег ніхто не ставить руками: версію визначають заголовки PR, злитих після останнього тега.
+Заголовки пишуться як [Conventional Commits](https://www.conventionalcommits.org):
+
+| Заголовок PR | Реліз |
+|---|---|
+| `feat!: …`, `fix!: …` (будь-який тип із `!`), `BREAKING CHANGE: …` | major (поки версія 0.x — minor) |
+| `feat: …`, `feat(viewer): …` | minor |
+| `fix: …`, `perf: …` | patch |
+| `build`, `chore`, `ci`, `docs`, `refactor`, `revert`, `style`, `test` | без релізу |
+
+Перший реліз — `v0.1.0`. Якщо злито кілька PR, перемагає найбільший bump.
+Реліз `1.0.0` робиться лише вручну (див. нижче).
+
+- **`PR title`** (`.github/workflows/pr-title.yml`) не пропускає PR, якщо його заголовок
+  не відповідає Conventional Commits. Не пропускає він і такий PR, що змінює бінарник
+  провайдера (`main.go`, `go.mod`/`go.sum`, `internal/`, `viewer/`; тести `_test.go` не рахуються),
+  але має тип без релізу: інакше зміна потрапила б у `main` без тега.
+- **`Release`** (`.github/workflows/release.yml`) запускається при кожному пуші в `main`.
+  Він ставить анотований тег, а в повідомлення тега та в GitHub Release записує
+  release notes зі списком PR. У тому ж job GoReleaser збирає й підписує реліз.
+  Окремого workflow на тег немає: тег, запушений з `GITHUB_TOKEN`, інших workflow не запускає.
+  Якщо релізити нічого, job завершується без тега.
+- Вручну: Actions → Release → Run workflow. Порожня версія повторює звичайний запуск.
+  Версія `X.Y.Z` примусово випускає саме її (так робиться `1.0.0`).
+  Версія вже існуючого тега публікує його ще раз, якщо збірка впала.
+- Логіка живе в `.github/scripts/release.sh`. Тести `.github/scripts/release_test.sh`
+  працюють на тимчасових git-репозиторіях із заглушкою `gh`. Мережа їм не потрібна,
+  вони запускаються в CI і локально:
+  `bash .github/scripts/release_test.sh` (bash 3.2 з macOS теж підходить).
+  Подивитися, що вийде, без тега: `GITHUB_REPOSITORY=Vydno/terraform-provider-slidive .github/scripts/release.sh tag --dry-run`
+  (потрібен авторизований `gh`).
+
+### Захист `main` і тегів
+
+Правила лежать у `.github/rulesets/` і застосовуються через API:
+
+```bash
+gh api -X POST repos/Vydno/terraform-provider-slidive/rulesets --input .github/rulesets/main.json
+gh api -X POST repos/Vydno/terraform-provider-slidive/rulesets --input .github/rulesets/tags.json
+```
+
+Щоб змінити вже створене правило, викличте `gh api -X PUT …/rulesets/<id> --input …`
+(id покаже `gh api repos/Vydno/terraform-provider-slidive/rulesets`).
+
+- `main.json`: у `main` не можна пушити напряму, примусово пушити чи видаляти гілку.
+  Злиття тільки через PR, тільки squash, історія лінійна, усі обговорення закриті.
+  Обов'язкові перевірки: `Check PR title`, `Build`, `Docs up to date`,
+  `Tests: Terraform 1.13.*`/`1.14.*`/`1.15.*`, `Release script`, `Workflows`.
+  Це назви job-ів. Якщо перейменовуєте job або змінюєте матрицю Terraform,
+  оновіть список у `main.json`.
+- `tags.json`: опублікований тег `v*` не можна видалити чи пересунути, бо реєстр уже
+  зберіг його контрольні суми.
+
+Rulesets для приватного репозиторію доступні лише на платних планах GitHub.
+На безкоштовному плані організації вони запрацюють, коли репозиторій стане публічним.
+
 ### Публікація в Terraform Registry
 
-Реліз збирає GoReleaser (`.goreleaser.yml`) у GitHub Actions
-(`.github/workflows/release.yml`) при пуші тега `v*`: zip для кожної платформи,
+Реліз збирає GoReleaser (`.goreleaser.yml`): zip для кожної платформи,
 `SHA256SUMS`, його GPG-підпис і `terraform-registry-manifest.json` (протокол 6.0).
 
 Один раз:
@@ -387,14 +445,8 @@ tools/                        tfplugindocs і copywrite (окремий go.mod)
    додайте публічний ключ (`gpg --armor --export <ID>`) у User Settings → Signing Keys,
    потім Publish → Provider і виберіть репозиторій. Реєстр створить вебхук.
 
-Кожен реліз:
-
-```bash
-make generate && git diff --exit-code docs   # docs/ актуальні
-git tag v0.1.0 && git push origin v0.1.0     # тег запускає release.yml
-```
-
-Реєстр підхоплює реліз через вебхук. Опублікований реліз не можна змінювати:
+Далі кожен злитий у `main` PR із `feat`/`fix`/`perf` сам випускає реліз (див. «Релізи»).
+Реєстр підхоплює його через вебхук. Опублікований реліз не можна змінювати:
 якщо помилилися, випускайте нову версію. Перевірити збірку без публікації можна так:
 `goreleaser release --snapshot --clean --skip=sign,publish`.
 
