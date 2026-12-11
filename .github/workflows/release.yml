@@ -1,0 +1,91 @@
+# Releases the provider. A push to main tags vX.Y.Z when the titles of the
+# PRs merged since the last tag ask for a release (.github/scripts/release.sh,
+# README "Releases"), and the same run builds, signs and publishes that tag as a
+# GitHub release in the layout the Terraform Registry reads. Both happen in
+# one job: a tag pushed with GITHUB_TOKEN does not start other workflows, so
+# an "on: push: tags" workflow would never see it.
+#
+# Runs are queued, never run in parallel: two would read the same latest tag
+# and race to push the same next version. GitHub keeps one pending run per
+# group and cancels an older pending one, which loses nothing: each run
+# releases everything since the last tag.
+#
+# workflow_dispatch: an empty version re-runs the release by hand; X.Y.Z
+# forces that version (1.0.0 is only ever chosen this way); the version of an
+# existing tag publishes it again after a failed build.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'X.Y.Z: force this version, or publish this existing tag again. Empty: from the PR titles.'
+        required: false
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release
+    # workflow_dispatch can be started on any branch; only main is released.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # push the tag, create the release
+      pull-requests: read # look up the PR that merged each commit
+    steps:
+      # Full history and every tag: the script walks main back to the last
+      # tag. No persisted credentials: the script pushes the tag with GH_TOKEN.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Notes go outside the work tree: GoReleaser refuses a dirty one.
+      - name: Tag the release
+        id: tag
+        run: .github/scripts/release.sh tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          NOTES_FILE: ${{ runner.temp }}/release-notes.md
+
+      # The tag is HEAD unless an existing tag is published again.
+      - name: Check out the tag
+        if: steps.tag.outputs.tag != ''
+        run: git checkout --quiet "refs/tags/$TAG"
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.tag.outputs.tag != ''
+        with:
+          go-version-file: 'go.mod'
+          cache: false # a release builds from scratch
+
+      - name: Import GPG key
+        if: steps.tag.outputs.tag != ''
+        uses: crazy-max/ghaction-import-gpg@2dc316deee8e90f13e1a351ab510b4d5bc0c82cd # v7.0.0
+        id: import_gpg
+        with:
+          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.PASSPHRASE }}
+
+      # Zips per platform, SHA256SUMS, its detached signature and the registry
+      # manifest; the release body is the notes the script wrote.
+      - name: Run GoReleaser
+        if: steps.tag.outputs.tag != ''
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          args: release --clean --release-notes ${{ runner.temp }}/release-notes.md
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GPG_FINGERPRINT: ${{ steps.import_gpg.outputs.fingerprint }}
