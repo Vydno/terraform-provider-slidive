@@ -67,16 +67,19 @@ type sourceModel struct {
 }
 
 func sourcesAttr() schema.ListNestedAttribute {
+	source := schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
+		"kind": schema.StringAttribute{Required: true, Description: "live (the running resource) | code (application code) | " +
+			"deploy (Helm chart, manifests, CI) | iac (Terraform or other infrastructure code) | doc (a document or URL)."},
+		"ref": schema.StringAttribute{Required: true, Description: "Where to look: a read-only command or API call, " +
+			"repo:path:line, or a URL."},
+		"note": schema.StringAttribute{Optional: true, Description: "What to check there."},
+	}}
 	return schema.ListNestedAttribute{Optional: true,
 		Description: "Where the facts shown for this element can be checked, most trustworthy first; " +
-			"for whoever updates the diagram later (a person or an agent).",
-		NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
-			"kind": schema.StringAttribute{Required: true, Description: "live (the running resource) | code (application code) | " +
-				"deploy (Helm chart, manifests, CI) | iac (Terraform or other infrastructure code) | doc (a document or URL)."},
-			"ref": schema.StringAttribute{Required: true, Description: "Where to look: a read-only command or API call, " +
-				"repo:path:line, or a URL."},
-			"note": schema.StringAttribute{Optional: true, Description: "What to check there."},
-		}},
+			"for whoever updates the diagram later (a person or an agent). " +
+			"A source can be written out or passed as a whole object, e.g. sources = [each.value.source].",
+		CustomType:   sourcesType{types.ListType{ElemType: source.Type()}},
+		NestedObject: source,
 	}
 }
 
