@@ -106,7 +106,7 @@
   {"match": ["type:google_cloudfunctions2_function", "type:google_cloudfunctions_function", "gcp:functions"], "cloud": "gcp", "service": "Cloud Functions", "kind": "function"},
   {"match": ["type:google_container_cluster", "gcp:container:clusters", "gcp:clusters"], "cloud": "gcp", "service": "GKE", "kind": "service", "group_kind": "cluster"},
   {"match": ["type:google_sql_database_instance", "gcp:sqladmin:instances"], "cloud": "gcp", "service": "Cloud SQL", "kind": "database"},
-  {"match": ["type:google_bigquery_dataset", "type:google_bigquery_table", "gcp:bigquery:datasets", "gcp:bigquery:tables", "gcp:datasets"], "cloud": "gcp", "service": "BigQuery", "kind": "database"},
+  {"match": ["type:google_bigquery_dataset", "type:google_bigquery_table", "gcp:bigquery:datasets", "gcp:bigquery:tables"], "cloud": "gcp", "service": "BigQuery", "kind": "database"},
   {"match": ["type:google_bigtable_instance", "type:google_bigtable_table", "gcp:bigtableadmin:instances", "gcp:bigtableadmin:tables"], "cloud": "gcp", "service": "Bigtable", "kind": "database"},
   {"match": ["type:google_spanner_instance", "type:google_spanner_database", "gcp:spanner:instances", "gcp:spanner:databases"], "cloud": "gcp", "service": "Spanner", "kind": "database"},
   {"match": ["type:google_firestore_database", "gcp:firestore:databases"], "cloud": "gcp", "service": "Firestore", "kind": "database"},

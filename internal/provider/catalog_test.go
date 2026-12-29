@@ -156,7 +156,6 @@ func TestResolveDataServices(t *testing.T) {
 			[]string{azure("EventGrid/topics/t"), azure("EventGrid/systemTopics/t"), azure("EventGrid/domains/d"), azure("EventGrid/namespaces/n")}},
 
 		{"gcp", "BigQuery", "database", []string{"google_bigquery_dataset", "google_bigquery_table"}, []string{
-			"projects/p/datasets/d",
 			"https://bigquery.googleapis.com/bigquery/v2/projects/p/datasets/d",
 			"https://bigquery.googleapis.com/bigquery/v2/projects/p/datasets/d/tables/t",
 			"https://www.googleapis.com/bigquery/v2/projects/p/datasets/d",
