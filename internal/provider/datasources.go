@@ -166,7 +166,7 @@ func resolveIdentity(h *catalogHolder, what, id string, ref, tfType, kind, cloud
 	if refS != "" || typeS != "" {
 		cat, err := h.catalog()
 		if err != nil {
-			diags.AddError("Slidive catalog is invalid", err.Error())
+			diags.AddError("Slidive catalog is not available", err.Error())
 			return out
 		}
 		r = cat.Resolve(refS, typeS)

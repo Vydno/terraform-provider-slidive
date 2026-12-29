@@ -1,3 +1,9 @@
+## Unreleased
+
+BUG FIXES:
+
+* Provider `catalog`: a value that is unknown at plan time is no longer silently replaced by the built-in catalog, which gave a diagram that changed on the next plan. A `slidive_component` or `slidive_group` that has `ref` or `type` and is read during plan now fails. **A configuration that applied on 0.1.0 can now fail**, on its first apply and whenever the resource used in `catalog` changes: build the catalog from literals, variables or `file()`, or add `depends_on` with that resource to the data source.
+
 ## 0.1.0 (Unreleased)
 
 FEATURES:
