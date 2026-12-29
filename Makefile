@@ -1,3 +1,5 @@
+# The example that init, plan and demo use: make demo EXAMPLE=floodwatch
+EXAMPLE    ?= shop
 VERSION    := 0.1.0
 OSARCH     := $(shell go env GOOS)_$(shell go env GOARCH)
 MIRROR     := $(CURDIR)/.mirror
@@ -27,28 +29,29 @@ lint:
 generate:
 	cd tools && go generate ./...
 
-# Applies the documentation examples with the local build, the same way CI
-# does, in a fresh temporary directory.
+# Applies the documentation examples and examples/floodwatch with the local
+# build, the same way CI does, in a fresh temporary directory.
 examples: build tfrc
 	@set -e; tmp=$$(mktemp -d); echo "examples in $$tmp"; \
-	mkdir -p $$tmp/provider $$tmp/data-sources; \
+	mkdir -p $$tmp/provider $$tmp/data-sources $$tmp/floodwatch; \
 	cp examples/provider/*.tf $$tmp/provider/; \
 	cp examples/data-sources/terraform.tf $$tmp/data-sources/; \
 	for f in examples/data-sources/*/data-source.tf; do cp $$f $$tmp/data-sources/$$(basename $$(dirname $$f)).tf; done; \
-	for d in provider data-sources; do \
-	  (cd $$tmp/$$d && $(TF) init -input=false >/dev/null && $(TF) apply -auto-approve -input=false && test -s site/index.html); \
+	cp examples/floodwatch/*.tf examples/floodwatch/catalog.json $$tmp/floodwatch/; \
+	for d in provider data-sources floodwatch; do \
+	  (cd $$tmp/$$d && $(TF) init -input=false >/dev/null && $(TF) validate && $(TF) apply -auto-approve -input=false && test -s site/index.html); \
 	done
 
 # A rebuilt binary has a new checksum, so the lock file is refreshed each time.
 init: build tfrc
-	cd examples/shop && rm -f .terraform.lock.hcl && $(TF) init -input=false -upgrade >/dev/null
+	cd examples/$(EXAMPLE) && rm -f .terraform.lock.hcl && $(TF) init -input=false -upgrade >/dev/null
 
 plan: init
-	cd examples/shop && $(TF) plan
+	cd examples/$(EXAMPLE) && $(TF) plan
 
 demo: init
-	cd examples/shop && $(TF) apply -auto-approve
-	@echo; echo "Open: file://$(CURDIR)/examples/shop/site/index.html"
+	cd examples/$(EXAMPLE) && $(TF) apply -auto-approve
+	@echo; echo "Open: file://$(CURDIR)/examples/$(EXAMPLE)/site/index.html"
 
 clean:
-	rm -rf $(MIRROR) $(TFRC) bin examples/shop/site examples/shop/.terraform examples/shop/.terraform.lock.hcl examples/shop/terraform.tfstate* examples/shop/tfplan
+	rm -rf $(MIRROR) $(TFRC) bin $(foreach e,shop floodwatch,$(addprefix examples/$(e)/,site .terraform .terraform.lock.hcl terraform.tfstate* tfplan))
