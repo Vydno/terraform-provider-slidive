@@ -54,5 +54,24 @@ demo: init
 	cd examples/$(EXAMPLE) && $(TF) apply -auto-approve
 	@echo; echo "Open: file://$(CURDIR)/examples/$(EXAMPLE)/site/index.html"
 
+# The demo loop of the README and the product page (docs/assets/demo*), recorded
+# from the shop example. `recording-check` plays the same storyboard without
+# writing anything; CI runs it. Both need `recording-tools` once.
+.PHONY: recording recording-check recording-tools need-node
+RECORDER := tools/demo-recording
+
+need-node:
+	@command -v node >/dev/null && command -v npm >/dev/null || \
+	  { echo "demo recording: Node.js 20 or newer is not on PATH, get it from https://nodejs.org"; exit 1; }
+
+recording-tools: need-node
+	cd $(RECORDER) && npm ci --no-audit --no-fund && npx --no-install playwright-core install --only-shell chromium
+
+recording: need-node demo
+	node $(RECORDER)/record.mjs --site examples/shop/site --out docs/assets
+
+recording-check: need-node demo
+	node $(RECORDER)/record.mjs --site examples/shop/site --check
+
 clean:
 	rm -rf $(MIRROR) $(TFRC) bin $(foreach e,shop floodwatch playcount,$(addprefix examples/$(e)/,site .terraform .terraform.lock.hcl terraform.tfstate* tfplan))

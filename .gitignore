@@ -17,6 +17,7 @@ examples/playcount/.terraform.lock.hcl
 examples/playcount/terraform.tfstate*
 examples/playcount/tfplan
 examples/playcount/site/
+/tools/demo-recording/node_modules/
 # goreleaser output
 /dist/
 

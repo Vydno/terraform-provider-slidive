@@ -96,6 +96,33 @@ jobs:
       - run: make examples
         timeout-minutes: 5
 
+  # The script that records the demo loop still finds its way through the
+  # current viewer, and the loop still ends where it starts. Nothing is recorded
+  # here and ffmpeg is not needed (`make recording` does that by hand).
+  recording:
+    name: Demo recording script
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: make recording-tools
+      - run: make recording-check
+
   # The release rules: the script's tests run against throwaway repositories
   # with a stub gh, so they need no token and no network.
   release-script:
