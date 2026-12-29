@@ -128,4 +128,4 @@ resource "local_file" "site" {
 
 ### Optional
 
-- `catalog` (String) Extra catalog entries as a JSON array, e.g. file("catalog.json") or jsonencode([...]). Entry: {match = ["type:<resource type>" | "aws:..." | "azure:..." | "gcp:..."], cloud, service, kind, group_kind}. Custom entries take precedence over the built-in catalog and may override single fields (e.g. only the label).
+- `catalog` (String) Extra catalog entries as a JSON array, e.g. file("catalog.json") or jsonencode([...]). Entry: {match = ["type:<resource type>" | "aws:..." | "azure:..." | "gcp:..."], cloud, service, kind, group_kind}. Each field comes from the first of these that gives it: the attribute of the block or group; the entry for its type; the entry for its ref, most specific key first; an entry whose key ends in * (type, then ref); the ref itself. For the same key a custom entry takes precedence over the built-in one and may override single fields (e.g. only the label or the cloud).

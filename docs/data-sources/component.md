@@ -60,7 +60,7 @@ data "slidive_component" "db_link" {
 
 ### Optional
 
-- `cloud` (String) aws | azure | gcp | cloudflare | k8s | any custom value. Derived when omitted.
+- `cloud` (String) aws | azure | gcp | cloudflare | k8s | any custom value. Derived from the catalog when omitted, else from ref.
 - `description` (String) Short markdown (paragraphs, - lists, `code`, **bold**).
 - `detail` (String) slidive_layout.spec shown when the component is zoomed into.
 - `kind` (String) Provider-neutral role: service | function | database | cache | queue | storage | gateway | loadbalancer | cdn | dns | security | user | external | generic. Derived from the catalog when omitted.
@@ -71,7 +71,7 @@ data "slidive_component" "db_link" {
 - `sources` (Attributes List) Where the facts shown for this element can be checked, most trustworthy first; for whoever updates the diagram later (a person or an agent). (see [below for nested schema](#nestedatt--sources))
 - `style` (String) slidive_style.spec
 - `title` (String) Defaults to the resource name parsed from ref, else the id.
-- `type` (String) Terraform resource type (e.g. "cloudflare_zone", "kubernetes_deployment_v1") or any custom type from your catalog. Needed where ids are opaque (Cloudflare, Kubernetes); takes precedence over ref.
+- `type` (String) Terraform resource type (e.g. "cloudflare_zone", "kubernetes_deployment_v1") or any custom type from your catalog. Needed where ids are opaque (Cloudflare, Kubernetes). Its catalog entry takes precedence over ref for kind, cloud and service; title and meta still come from ref.
 - `x` (Number) Grid column. Auto-placed when omitted (required when the layout has groups).
 - `y` (Number) Grid row.
 

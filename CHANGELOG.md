@@ -1,3 +1,9 @@
+## Unreleased
+
+BUG FIXES:
+
+* `slidive_component`, `slidive_group`: the `cloud` of a catalog entry, custom or built-in, now takes precedence over the cloud parsed from `ref`, in the same order as `kind` and `service`. Before, it was ignored whenever `ref` was recognised.
+
 ## 0.1.0 (Unreleased)
 
 FEATURES:
