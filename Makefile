@@ -16,6 +16,19 @@ build:
 tfrc:
 	@printf 'provider_installation {\n  filesystem_mirror {\n    path    = "%s"\n    include = ["vydno/slidive"]\n  }\n  direct {\n    exclude = ["vydno/slidive"]\n  }\n}\n' "$(MIRROR)" > $(TFRC)
 
+# Applies the example of every guide (templates/guides), each in its own fresh
+# directory; the files of examples/guides/common fill in what a guide leaves out.
+# Subdirectories such as publishing/s3 need a cloud account and are not applied.
+examples: guide-examples
+.PHONY: guide-examples
+guide-examples: build tfrc
+	@set -e; tmp=$$(mktemp -d); echo "guide examples in $$tmp"; \
+	for g in $(filter-out common,$(notdir $(wildcard examples/guides/*))); do \
+	  echo "== $$g"; mkdir $$tmp/$$g; cp examples/guides/common/*.tf $$tmp/$$g/; \
+	  for f in examples/guides/$$g/*.*; do cp $$f $$tmp/$$g/; done; \
+	  (cd $$tmp/$$g && $(TF) init -input=false >/dev/null && $(TF) apply -auto-approve -input=false && test -s site/index.html); \
+	done
+
 test:
 	go test ./...
 

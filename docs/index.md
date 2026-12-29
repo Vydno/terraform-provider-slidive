@@ -30,6 +30,17 @@ region and account. When there is no id, `type` (a Terraform resource type) does
 the same. The built-in catalog covers AWS, Azure, GCP, Cloudflare and
 Kubernetes; the provider's `catalog` argument adds your own types.
 
+## Guides
+
+- [Quick start](guides/quick-start.md): two slides from nothing to a page in the browser
+- [Cloud-neutral types and the catalog](guides/types-and-catalog.md): `kind`, `service`, `cloud`, and your own types
+- [Relation kinds](guides/relation-kinds.md): what each arrow means
+- [Groups](guides/groups.md): accounts, networks and subnets as frames, and the grid
+- [Links between slides](guides/links-between-slides.md): blocks that jump to another slide
+- [Sources](guides/sources.md): where the facts on the diagram can be checked
+- [The viewer](guides/viewer.md): keys, search, zoom, deep links, tilt
+- [Publishing the site](guides/publishing.md): writing the files to disk or a bucket
+
 ## Viewer
 
 The generated site has no dependencies and also works from `file://`. It supports:
@@ -41,6 +52,8 @@ The generated site has no dependencies and also works from `file://`. It support
 - a details panel with `description`, `meta` and `sources`;
 - links between slides;
 - a presentation pointer (`P`).
+
+[The viewer](guides/viewer.md) describes them in full.
 
 ~> **Note** `meta` and `description` end up in the generated site as plain text.
 Do not put secrets there, and do not publish a diagram of private infrastructure

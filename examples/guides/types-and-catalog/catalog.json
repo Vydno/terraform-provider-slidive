@@ -1,0 +1,6 @@
+[
+  {"match": ["type:acme_go_package"], "service": "Go package", "kind": "service"},
+  {"match": ["type:acme_namespace"], "service": "Namespace", "group_kind": "boundary"},
+  {"match": ["type:datadog_*"], "cloud": "datadog"},
+  {"match": ["aws:kafka:cluster", "type:aws_msk_cluster"], "service": "Kafka (MSK)"}
+]
