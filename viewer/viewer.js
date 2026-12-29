@@ -32,8 +32,8 @@
   // Provider-neutral component kinds; the concrete service ("RDS", "Azure SQL") comes from the spec.
   // Its colour is the theme token --kind-<kind> in viewer.css.
   function kindColor(kind) { return 'var(--kind-' + safe(kind) + ', var(--kind-generic))'; }
-  var CLOUD = { aws: 'AWS', azure: 'Azure', gcp: 'GCP', cloudflare: 'Cloudflare', k8s: 'K8s' };
-  var ICON = {
+  var CLOUD = dict({ aws: 'AWS', azure: 'Azure', gcp: 'GCP', cloudflare: 'Cloudflare', k8s: 'K8s' });
+  var ICON = dict({
     service: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6"/>',
     database: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
     queue: '<rect x="2.5" y="8" width="5" height="8" rx="1"/><rect x="9.5" y="8" width="5" height="8" rx="1"/><rect x="16.5" y="8" width="5" height="8" rx="1"/>',
@@ -48,7 +48,7 @@
     security: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
     loadbalancer: '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="12" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v9M11 9l-5 7.5M13 9l5 7.5"/>',
     generic: '<rect x="4" y="4" width="16" height="16" rx="4"/>'
-  };
+  });
   // Predefined connection types (kind of slidive_relation), in legend order.
   var REL = [
     ['sync', 'request / response'], ['async', 'event / message'], ['data', 'data read / write'],
@@ -56,10 +56,10 @@
     ['control', 'deploy / control']
   ];
   // Predefined group looks (kind of slidive_group).
-  var GROUP = {
+  var GROUP = dict({
     account: 'account', region: 'region', zone: 'availability zone', network: 'network', subnet: 'subnet',
     resource_group: 'resource group', cluster: 'cluster', boundary: 'trust boundary', external: 'external', generic: 'group'
-  };
+  });
 
   var viewport = document.getElementById('viewport');
   var crumbs = document.getElementById('crumbs');
@@ -74,6 +74,11 @@
 
   // -------------------------------------------------------------- helpers
   function arr(x) { return x || []; }
+  // A lookup table, optionally filled from a literal. It has no prototype: a
+  // plain {} already "has" constructor, toString, ... and would answer for a
+  // block or slide with such an id. Tables looked up by anything from the spec,
+  // the address or the browser's storage are made with it.
+  function dict(entries) { return Object.assign(Object.create(null), entries); }
   function el(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -140,7 +145,7 @@
   // Collect slidive_style blocks into one stylesheet. CSS comes from the
   // diagram author's own Terraform code; it is inserted as text, not HTML.
   function injectStyles(root) {
-    var rules = {};
+    var rules = dict();
     function take(s) { if (s) rules[safe(s.name)] = s.css; }
     (function walk(l) {
       take(l.style);
@@ -176,16 +181,16 @@
   // it, and the cards sharing them stay centred in the wider track.
   function geom(layout, sizes, pad) {
     var comps = flatComps(layout), groups = flatGroups(layout);
-    sizes = sizes || {};
+    sizes = sizes || dict();
     if (pad == null) pad = PAD;
     function size(id) { return sizes[id] || { w: CARD_W, h: CARD_H }; }
     var cols = Math.max(1, Math.ceil(Math.sqrt(comps.length)));
-    var cell = {};
+    var cell = dict();
     comps.forEach(function (c, i) {
       cell[c.id] = { x: c.x != null ? c.x : i % cols, y: c.y != null ? c.y : Math.floor(i / cols) };
     });
 
-    var foot = {};  // group id -> {interior, full} in grid units
+    var foot = dict();  // group id -> {interior, full} in grid units
     (function walk(gs) {
       arr(gs).forEach(function (g) {
         walk(g.groups);
@@ -198,7 +203,7 @@
       });
     })(layout.groups);
 
-    var lp = {}, rp = {}, tp = {}, bp = {};
+    var lp = dict(), rp = dict(), tp = dict(), bp = dict();
     function bump(m, k, v) { m[k] = (m[k] || 0) + v; }
     groups.forEach(function (n) {
       var i = foot[n.g.id].interior;
@@ -209,13 +214,13 @@
     var ys = Object.keys(cell).map(function (k) { return cell[k].y; });
     var minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs);
     var minY = Math.min.apply(null, ys), maxY = Math.max.apply(null, ys);
-    var colW = {}, rowH = {};
+    var colW = dict(), rowH = dict();
     comps.forEach(function (c) {
       var s = size(c.id), p = cell[c.id];
       colW[p.x] = Math.max(colW[p.x] || CARD_W, s.w);
       rowH[p.y] = Math.max(rowH[p.y] || CARD_H, s.h);
     });
-    var colX = {}, rowY = {}, acc = 0, c;
+    var colX = dict(), rowY = dict(), acc = 0, c;
     for (c = minX; c <= maxX; c++) {
       colX[c] = acc;
       acc += (colW[c] || CARD_W) + Math.max(GAP_X, (rp[c] || 0) + (lp[c + 1] || 0) + SEP);
@@ -226,13 +231,13 @@
       acc += (rowH[c] || CARD_H) + Math.max(GAP_Y, (bp[c] || 0) + (tp[c + 1] || 0) + SEP);
     }
 
-    var rects = {}, frames = [];
+    var rects = dict(), frames = [];
     comps.forEach(function (c) {
       var s = size(c.id), p = cell[c.id];
       rects[c.id] = { x: colX[p.x] + ((colW[p.x] || CARD_W) - s.w) / 2,
         y: rowY[p.y] + ((rowH[p.y] || CARD_H) - s.h) / 2, w: s.w, h: s.h };
     });
-    var owner = {};  // component id -> owning group
+    var owner = dict();  // component id -> owning group
     (function walk(gs, depth, parent) {
       var outers = [];
       arr(gs).forEach(function (g) {
@@ -269,7 +274,7 @@
   // holds the level it opens, laid out the same way (recursively). Paths in
   // `open` run from the slide: 'orders-api', 'orders-api.order-service'.
   function layoutTree(layout, open, path) {
-    var sizes = {}, kids = {};
+    var sizes = dict(), kids = dict();
     flatComps(layout).forEach(function (c) {
       var p = path.concat(c.id);
       if (!c.detail || !open[p.join('.')]) return;
@@ -307,7 +312,7 @@
     var id = 'arrow' + (++uid);
     var marker = svgEl('marker', { id: id, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 8, markerHeight: 8, orient: 'auto-start-reverse' });
     marker.appendChild(svgEl('path', { d: 'M0 0L10 5L0 10z', fill: 'context-stroke' }));  // arrow takes the line colour
-    var defs = svgEl('defs', {});
+    var defs = svgEl('defs');
     defs.appendChild(marker);
     svg.appendChild(defs);
     return 'url(#' + id + ')';
@@ -525,7 +530,7 @@
   // closes, both.
   function renderLevel(box, t, ids, cloud, want, out) {
     var g = t.geom, here = ids.concat(t.path);
-    var L = { path: t.path, t: t, groups: {}, cards: {}, zones: {}, links: null };
+    var L = { path: t.path, t: t, groups: dict(), cards: dict(), zones: dict(), links: null };
     out.push(L);
     g.frames.slice().sort(function (a, b) { return a.depth - b.depth; }).forEach(function (f) {
       var e = buildGroup(f, here, cloud);
@@ -816,7 +821,7 @@
   var treeOn = false, treeItems = [], treeMarked = null;
   // Branches can be folded. Which ones are folded is kept in the browser per
   // diagram, keyed by the path of slide ids (the root is '').
-  var TREE_KEY = 'slidive.tree.folded:' + SPEC.root.title, folded = {};
+  var TREE_KEY = 'slidive.tree.folded:' + SPEC.root.title, folded = dict();
   try { (JSON.parse(localStorage.getItem(TREE_KEY) || '[]') || []).forEach(function (k) { folded[k] = true; }); }
   catch (err) { /* file:// without storage */ }
   function saveFolded() {
@@ -961,7 +966,7 @@
   // short name: the title of that block. A layout drawn in more than one
   // place opens from the shallowest one.
   var SLIDES = (function () {
-    var out = {}, queue = [{ layout: SPEC.root, ids: [], label: SPEC.root.title }];
+    var out = dict(), queue = [{ layout: SPEC.root, ids: [], label: SPEC.root.title }];
     while (queue.length) {
       var q = queue.shift();
       if (out[q.layout.id]) continue;
@@ -1162,8 +1167,8 @@
   // view.open lists the blocks drawn expanded on the current slide, as paths
   // from it: 'orders-api', 'orders-api.order-service'. A nested block shows only
   // while every block around it is open too.
-  var openMem = {};  // slide (ids joined by '/') -> what the reader left open there
-  function toSet(list) { var set = {}; list.forEach(function (p) { set[p] = true; }); return set; }
+  var openMem = dict();  // slide (ids joined by '/') -> what the reader left open there
+  function toSet(list) { var set = dict(); list.forEach(function (p) { set[p] = true; }); return set; }
   function levelIn(set, path) {
     for (var i = 1; i <= path.length; i++) if (!set[path.slice(0, i).join('.')]) return false;
     return true;
@@ -1268,7 +1273,7 @@
     });
     var opening = single && !!newSet[root], apath = single ? root.split('.') : null;
 
-    var levels = [], byPath = {};
+    var levels = [], byPath = dict();
     v.plane.replaceChildren(v.plane.querySelector('.floor'));
     renderLevel(v.plane, layoutTree(v.layout, both, []), v.ids, undefined, function (key, c, t) {
       return { zone: !!t.kids[c.id],
@@ -1523,7 +1528,7 @@
   }
   function renderLegend(t) {
     legend.textContent = '';
-    var used = {}, gkinds = [], seen = {};
+    var used = dict(), gkinds = [], seen = dict();
     treeLayouts(t).forEach(function (layout) {
       arr(layout.relations).forEach(function (r) { used[r.kind || 'sync'] = true; });
       flatGroups(layout).forEach(function (n) {
@@ -1566,7 +1571,7 @@
       body.innerHTML = md(c.description);   // md() escapes all input first
       panel.appendChild(body);
     }
-    var keys = Object.keys(c.meta || {}).sort();
+    var keys = Object.keys(c.meta || dict()).sort();
     if (keys.length) {
       var dl = el('dl');
       keys.forEach(function (k) { dl.appendChild(el('dt', null, k)); dl.appendChild(el('dd', null, c.meta[k])); });
@@ -1659,7 +1664,7 @@
       panel.appendChild(body);
     }
     if (arr(layout.sources).length) panel.appendChild(sourceList(layout.sources, 'Slide sources'));
-    var names = {};
+    var names = dict();
     flatComps(layout).forEach(function (c) { names[c.id] = c.title; });
     flatGroups(layout).forEach(function (n) { names[n.g.id] = n.g.title; });
     var rels = arr(layout.relations).filter(function (r) { return arr(r.sources).length; });
@@ -1682,7 +1687,7 @@
   var searchBox = document.getElementById('search'), q = document.getElementById('q');
   var results = document.getElementById('search-results');
   var INDEX = (function () {
-    var out = [], done = {};
+    var out = [], done = dict();
     (function walk(layout) {
       var slide = SLIDES[layout.id];
       if (done[layout.id] || !slide) return;
@@ -1691,7 +1696,7 @@
         : SPEC.root.title;
       flatComps(layout).forEach(function (c) {
         if (c.link) return;
-        var meta = Object.keys(c.meta || {}).map(function (k) { return k + ': ' + c.meta[k]; }).join(' · ');
+        var meta = Object.keys(c.meta || dict()).map(function (k) { return k + ': ' + c.meta[k]; }).join(' · ');
         out.push({ c: c, slide: slide, where: where, order: out.length,
           f: { title: c.title, id: c.id, label: [c.service, c.kind, c.cloud].filter(Boolean).join(' '),
             meta: meta, where: where, desc: (c.description || '').replace(/[`*]/g, '').replace(/\s+/g, ' ').trim() } });
@@ -1846,7 +1851,7 @@
   // page and follows the mouse; the system cursor is hidden while it is on.
   // `hot` is the tip as a fraction of the drawing; `size` its width at 1x.
   // Its colours are the --art-* properties in viewer.css.
-  var POINTERS = {
+  var POINTERS = dict({
     none: { name: 'Default' },
     laser: { name: 'Laser', size: 18, ratio: 1, hot: [0.5, 0.5] },
     spotlight: { name: 'Spotlight', size: 26, ratio: 1, hot: [0.5, 0.5], radius: 150 },
@@ -1871,7 +1876,7 @@
         '<path d="M6.2 3.8L196.2 187.8 187.8 196.2 3.8 6.2z" fill="url(#ptr-wood)" style="stroke:var(--art-ink)" stroke-width="1.4" stroke-linejoin="round"/>' +
         '<path d="M6.2 3.8L22 18.4 18.4 22 3.8 6.2z" style="fill:var(--art-stick-tip);stroke:var(--art-ink)" stroke-width="1.4" stroke-linejoin="round"/>' +
         '<path d="M156 151.4L164.6 159.4 159.4 164.6 151.4 156z" style="fill:var(--art-ink)" opacity=".55"/></svg>' }
-  };
+  });
   var pointerEl = document.getElementById('pointer'), spotEl = document.getElementById('spotlight');
   var trailEl = document.getElementById('trail'), trailCtx = trailEl.getContext('2d');
   var pointerMenu = document.getElementById('pointer-menu'), pointerToggle = document.getElementById('pointer-toggle');
