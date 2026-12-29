@@ -3,8 +3,10 @@
   "private": true,
   "description": "Records the demo loop of the viewer (make recording)",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
-    "playwright-core": "1.57.0"
+    "playwright-core": "1.66.1"
   }
 }
