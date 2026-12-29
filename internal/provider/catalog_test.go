@@ -136,9 +136,9 @@ func TestResolveDataServices(t *testing.T) {
 		{"azure", "Data Explorer", "database", []string{"azurerm_kusto_cluster", "azurerm_kusto_database"},
 			[]string{azure("Kusto/clusters/c"), azure("Kusto/clusters/c/databases/d")}},
 		{"azure", "AI Search", "database", []string{"azurerm_search_service"}, []string{azure("Search/searchServices/s")}},
-		{"azure", "HDInsight HBase", "database", []string{"azurerm_hdinsight_hbase_cluster"}, nil},
-		{"azure", "HDInsight Kafka", "queue", []string{"azurerm_hdinsight_kafka_cluster"}, nil},
-		{"azure", "HDInsight", "service", []string{"azurerm_hdinsight_hadoop_cluster", "azurerm_hdinsight_spark_cluster", "azurerm_hdinsight_interactive_query_cluster"},
+		{"azure", "HDInsight HBase", "database", []string{"azurerm_hdinsight_hbase_cluster"}, nil}, //nolint:misspell // HDInsight is the Azure name
+		{"azure", "HDInsight Kafka", "queue", []string{"azurerm_hdinsight_kafka_cluster"}, nil}, //nolint:misspell // HDInsight is the Azure name
+		{"azure", "HDInsight", "service", []string{"azurerm_hdinsight_hadoop_cluster", "azurerm_hdinsight_spark_cluster", "azurerm_hdinsight_interactive_query_cluster"}, //nolint:misspell // HDInsight is the Azure name
 			[]string{azure("HDInsight/clusters/c")}},
 		{"azure", "Databricks", "service", []string{"azurerm_databricks_workspace"}, []string{azure("Databricks/workspaces/w")}},
 		{"azure", "Data Factory", "service", []string{"azurerm_data_factory"}, []string{azure("DataFactory/factories/f")}},
