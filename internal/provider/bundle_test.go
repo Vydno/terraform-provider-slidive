@@ -50,10 +50,13 @@ func hostileSite(t *testing.T) (files map[string]string, meta map[string]string)
 		" </script><!-- <script> --> ]]> & Привіт é 🚀 {\"__proto__\":1,\"__proto__\":2} [\"__proto__\"]: \\"
 	meta = map[string]string{"__proto__": "kept", "constructor": "c", "toString": "s", "hasOwnProperty": "h",
 		"": "empty", "10": "ten", "9": "nine", "a": "lower", "A": "upper", text: text}
+	// In meta other keys sort before __proto__, so it follows a comma; here it
+	// is the first key of its object and follows the opening brace.
+	first := map[string]string{"__proto__": "first", "other": "kept"}
 	inner := &Layout{ID: "inner", Title: text, Description: text,
 		Components: []Component{{ID: "deep", Title: text, Kind: "service", Description: text, Meta: meta}}}
 	root := &Layout{ID: "root", Title: text, Groups: []Group{{ID: "g", Title: text, Kind: "account", Meta: meta,
-		Components: []Component{{ID: "a", Title: "A", Kind: "service", Meta: meta, Detail: inner, X: ptr(0), Y: ptr(0),
+		Components: []Component{{ID: "a", Title: "A", Kind: "service", Meta: first, Detail: inner, X: ptr(0), Y: ptr(0),
 			Style: &Style{Name: "s", CSS: text}, Sources: []Source{{Kind: "doc", Ref: text, Note: text}}}}}}}
 	files, err := BuildSite(text, nil, root)
 	if err != nil {
