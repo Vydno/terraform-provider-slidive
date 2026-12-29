@@ -5,6 +5,14 @@ Terraform provider `vydno/slidive` (`terraform-provider-slidive`).
 Multi-level, zoomable infrastructure diagrams from Terraform code. Every block on a
 diagram is clickable: the camera flies into it and shows the next level of detail.
 
+<!-- Recorded from examples/shop by `make recording` (first time: `make recording-tools`; needs Node.js and ffmpeg). -->
+<a href="docs/assets/demo.mp4">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/demo-poster.png">
+    <img src="docs/assets/demo.webp" width="960" alt="The viewer: a click on a block opens the level inside it, the same block expands in place, a search jumps to a block, and the breadcrumb leads back">
+  </picture>
+</a>
+
 ```
 examples/shop/main.tf ──terraform──▶ provider (data sources) ──▶ files map ──local_file──▶ examples/shop/site/
                                                                      (or aws_s3_object)
