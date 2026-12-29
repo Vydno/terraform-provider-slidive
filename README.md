@@ -373,14 +373,15 @@ templates/, examples/         the docs index template and an example for every d
 docs/                         generated docs for the Terraform Registry (committed)
 examples/shop/                the full demo (`make demo`)
 examples/floodwatch/          a multi-cloud demo (`make demo EXAMPLE=floodwatch`)
+examples/playcount/           a migration told with styles (`make demo EXAMPLE=playcount`)
 tools/                        tfplugindocs and copywrite (a separate go.mod)
 ```
 
 - `make generate` formats `examples/` and regenerates `docs/` from the provider schema,
   `templates/` and `examples/`. Run it after changing attribute descriptions or examples,
   and commit `docs/`: CI checks that it matches.
-- `make examples` runs `terraform apply` on the docs examples and `examples/floodwatch`
-  with the local build; CI does the same for Terraform 1.13–1.15.
+- `make examples` runs `terraform apply` on the docs examples, `examples/floodwatch` and
+  `examples/playcount` with the local build; CI does the same for Terraform 1.13–1.15.
 - `make lint` = `golangci-lint run` (config in `.golangci.yml`).
 
 ### Releases

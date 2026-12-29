@@ -12,6 +12,11 @@ examples/floodwatch/.terraform.lock.hcl
 examples/floodwatch/terraform.tfstate*
 examples/floodwatch/tfplan
 examples/floodwatch/site/
+examples/playcount/.terraform/
+examples/playcount/.terraform.lock.hcl
+examples/playcount/terraform.tfstate*
+examples/playcount/tfplan
+examples/playcount/site/
 # goreleaser output
 /dist/
 
