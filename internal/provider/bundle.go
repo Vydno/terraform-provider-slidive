@@ -62,18 +62,25 @@ func BuildSite(title string, tilt *float64, root *Layout) (map[string]string, er
 	return files, nil
 }
 
-// specJS wraps the output of json.Marshal in the script the viewer loads. The
-// JSON goes through JSON.parse because in an object literal the key
-// "__proto__" (meta keys are free text) sets the prototype and is lost.
+// specJS wraps the output of json.Marshal in the script the viewer loads: an
+// object literal, which JSON text is. json.Marshal already writes control
+// characters, U+2028, U+2029, <, > and & as \uXXXX, so the text has no line
+// terminator and cannot close a <script> it is inlined into.
 //
-// Only the backslash and the quote need escaping: json.Marshal already writes
-// control characters, U+2028, U+2029, <, > and & as \uXXXX, so the text has no
-// line terminator and cannot close a <script> it is inlined into. The quote is
-// a single one because JSON is full of double quotes.
+// One key needs care: in a literal "__proto__": sets the prototype instead of
+// adding a key, and meta keys are free text, so that key is written as a
+// computed one, which is an ordinary key. (JSON.parse on a string would do the
+// same for every key, but Chromium 143 returns wrong keys for some inputs.)
 func specJS(compact []byte) string {
-	return "window.SLIDIVE_SPEC = JSON.parse('" +
-		strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(string(compact)) + "');\n"
+	return "window.SLIDIVE_SPEC = " + protoKey.Replace(string(compact)) + ";\n"
 }
+
+// A quote inside a JSON string is always preceded by a backslash, so these
+// patterns match keys only, never the content of a string.
+var protoKey = strings.NewReplacer(
+	`{"__proto__":`, `{["__proto__"]:`,
+	`,"__proto__":`, `,["__proto__"]:`,
+)
 
 func walk(l *Layout, depth int) error {
 	if depth > maxDepth {

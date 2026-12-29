@@ -47,7 +47,7 @@ func TestBuildSite(t *testing.T) {
 func hostileSite(t *testing.T) (files map[string]string, meta map[string]string) {
 	t.Helper()
 	text := "`code` ${x} 'single' \"double\" \\ \\\\ \\' \\\" \\n \\u0041 \n\r\t\x00\x7f \u2028\u2029" +
-		" </script><!-- <script> --> ]]> & Привіт é 🚀 \\"
+		" </script><!-- <script> --> ]]> & Привіт é 🚀 {\"__proto__\":1,\"__proto__\":2} [\"__proto__\"]: \\"
 	meta = map[string]string{"__proto__": "kept", "constructor": "c", "toString": "s", "hasOwnProperty": "h",
 		"": "empty", "10": "ten", "9": "nine", "a": "lower", "A": "upper", text: text}
 	inner := &Layout{ID: "inner", Title: text, Description: text,
@@ -62,35 +62,31 @@ func hostileSite(t *testing.T) (files map[string]string, meta map[string]string)
 	return files, meta
 }
 
-// Checks the text of spec.js without running it: one JSON.parse call on a
-// single-quoted literal that unescapes to exactly the JSON of the diagram.
+// Checks the text of spec.js without running it: an object literal that is
+// the JSON of the diagram, except that every key "__proto__" is computed.
 func TestSpecJSText(t *testing.T) {
 	files, meta := hostileSite(t)
 	js := files["spec.js"]
-	lit, ok := strings.CutPrefix(js, "window.SLIDIVE_SPEC = JSON.parse('")
-	lit, ok2 := strings.CutSuffix(lit, "');\n")
+	lit, ok := strings.CutPrefix(js, "window.SLIDIVE_SPEC = ")
+	lit, ok2 := strings.CutSuffix(lit, ";\n")
 	if !ok || !ok2 {
 		t.Fatalf("unexpected form of spec.js: %.60q", js)
 	}
 	if i := strings.IndexFunc(lit, func(r rune) bool { return r < ' ' || strings.ContainsRune("\u2028\u2029<>&", r) }); i >= 0 {
 		t.Fatalf("spec.js contains an unescaped %.10q", lit[i:])
 	}
-	var got strings.Builder
-	for i := 0; i < len(lit); i++ {
-		switch lit[i] {
-		case '\'':
-			t.Fatalf("quote ends the literal at %d", i)
-		case '\\':
-			i++
-			if i == len(lit) || (lit[i] != '\\' && lit[i] != '\'') {
-				t.Fatalf("unexpected escape at %d", i)
-			}
-		}
-		got.WriteByte(lit[i])
+	// The key is in the meta of three elements, and nowhere as a plain key.
+	const computed, plain = `["__proto__"]:`, `"__proto__":`
+	if n := strings.Count(lit, computed); n != 3 {
+		t.Fatalf("%d computed __proto__ keys, want 3", n)
+	}
+	asJSON := strings.ReplaceAll(lit, computed, plain)
+	if strings.Count(asJSON, plain) != 3 {
+		t.Fatal("a __proto__ key is left as a plain key of the literal")
 	}
 
 	var fromJS, fromJSON siteDoc
-	if err := json.Unmarshal([]byte(got.String()), &fromJS); err != nil {
+	if err := json.Unmarshal([]byte(asJSON), &fromJS); err != nil {
 		t.Fatal(err)
 	}
 	if err := json.Unmarshal([]byte(files["spec.json"]), &fromJSON); err != nil {
