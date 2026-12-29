@@ -128,7 +128,7 @@ data "slidive_component" "zone" {
   and `type` are set, `type` wins.
 - **Precedence**: an explicit value, then the catalog, then `generic` plus a warning on
   `plan` that lists the keys worth adding to the catalog.
-- **The built-in catalog** (`internal/provider/catalog.json`, about 100 entries)
+- **The built-in catalog** (`internal/provider/catalog.json`, about 150 entries)
   covers AWS, Azure, GCP, Cloudflare and Kubernetes (including `helm_release`).
 
 **A custom catalog** is a JSON array of entries in the provider block:

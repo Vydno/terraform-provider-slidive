@@ -1,3 +1,9 @@
+## Unreleased
+
+FEATURES:
+
+* Built-in catalog: BigQuery datasets and tables, and about 50 more analytics and data services of AWS, Azure and GCP (Redshift, Athena, Glue, EMR, Synapse, Data Factory, Event Grid, Bigtable, Spanner, Dataflow and others), get their kind, cloud and service from `type`, and from `ref` where the id names the service.
+
 ## 0.1.0 (Unreleased)
 
 FEATURES:
