@@ -147,7 +147,7 @@ func deadKey(m string) string {
 	}
 	parts := strings.Split(body, sep)
 	for i, p := range parts {
-		if p == "" && !(wildcard && i == len(parts)-1) {
+		if p == "" && (!wildcard || i < len(parts)-1) {
 			return "a part of it is empty"
 		}
 	}
