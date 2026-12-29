@@ -8,9 +8,9 @@ import (
 var (
 	// {} that is a value; `) {}` is the empty body of a function.
 	emptyLiteral = regexp.MustCompile(`[\w$]*\s*[^\s)]\s*\{\s*\}`)
-	// name = {...} and name: {...}
+	// A literal with a name: name = {...} or name: {...}.
 	namedLiteral = regexp.MustCompile(`([\w$]+)['"]?\s*[:=]\s*\{`)
-	// name[index], and {...}[index] on the literal itself
+	// A lookup: name[index], or {...}[index] on the literal itself.
 	lookup      = regexp.MustCompile(`([\w$]+|\})\[\s*([^\]]+)`)
 	fixedLookup = regexp.MustCompile(`^(?:\d+|'[^']*'|"[^"]*")\s*$`)
 )
