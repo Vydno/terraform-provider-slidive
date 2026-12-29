@@ -429,7 +429,8 @@ func (d *layoutDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp *d
 	resp.Schema = schema.Schema{
 		Description: "One slide/level: a set of components and the relations between them.",
 		Attributes: map[string]schema.Attribute{
-			"id":          schema.StringAttribute{Required: true, Description: "Slide id: lowercase letters, digits and dashes. Used in viewer URLs and as the target of slidive_component.link."},
+			"id": schema.StringAttribute{Required: true, Description: "Slide id: lowercase letters, digits, '-' and '_'. The target of slidive_component.link. " +
+				"Unique within a diagram: slidive_bundle refuses two different layouts with one id; the same layout can be the detail of several components."},
 			"title":       schema.StringAttribute{Required: true, Description: "Slide title, shown in the breadcrumbs and the slide tree."},
 			"description": schema.StringAttribute{Optional: true, Description: "Short markdown shown under the slide title."},
 			"components":  schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "Top-level (ungrouped) slidive_component.spec list."},
