@@ -2,8 +2,14 @@
 
 FEATURES:
 
-* Built-in catalog: BigQuery datasets and tables, and about 50 more analytics and data services of AWS, Azure and GCP (Redshift, Athena, Glue, EMR, Synapse, Data Factory, Event Grid, Bigtable, Spanner, Dataflow and others), get their kind, cloud and service from `type`, and from `ref` where the id names the service. A BigQuery dataset or table is recognised by `type` or by its `self_link`; its bare `id` is shared with other services and still needs `type`.
+* Built-in catalog: BigQuery datasets and tables, and about 50 more analytics and data services of AWS, Azure and GCP (Redshift, Athena, Glue, EMR, Synapse, Data Factory, Event Grid, Bigtable, Spanner, Dataflow and others), get their kind, cloud and service from `type`, and from `ref` where the id names the service. A BigQuery dataset or table is recognised by `type`, by its `self_link` and by its `id`.
 * Built-in catalog: some references that showed the badge of a parent or of another service now show their own. Azure blob container ids show "Blob container" and storage queue ids show "Storage queue", with kind `queue`, instead of "Storage account". Self links of AlloyDB, Dataproc, Managed Kafka and Redis Cluster no longer show GKE, and those of Dataproc Metastore no longer show Cloud Run.
+
+BUG FIXES:
+
+* Built-in catalog: a bare GCP id gets a badge only if no other service has ids of the same form. **Blocks that set only such a `ref` can lose their badge** and become `generic` with a warning: `projects/p/locations/l/clusters/c` (showed GKE, also for AlloyDB, Managed Kafka and Redis Cluster) and `projects/p/locations/l/services/s` (showed Cloud Run, also for Dataproc Metastore). Set `type`, for example `google_container_cluster` or `google_cloud_run_v2_service`, or use the `self_link` of a GKE cluster. Ids of Service Directory services and namespaces, Managed Kafka topics, Bigtable clusters, Pub/Sub Lite, Analytics Hub subscriptions and Integration Connectors managed zones no longer show the badge of another service either.
+* Built-in catalog: more bare GCP ids are recognised by their parent collection or place: BigQuery datasets and tables, Bigtable tables, Firestore databases, Compute Engine instances, Datastream streams, and Dataproc clusters (which showed GKE).
+* `meta.project` of a GCP id with a `namespaces` segment is the project, not the namespace; the namespace has its own key, `meta.namespace`.
 
 ## 0.1.0 (Unreleased)
 

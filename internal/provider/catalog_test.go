@@ -66,7 +66,7 @@ func TestResolveBuiltin(t *testing.T) {
 		{"arn:aws:ec2:eu-central-1:1:vpc/vpc-0a1b2c3d", "", "aws", "VPC", "", "network"},
 		{"projects/p/global/networks/main", "", "gcp", "VPC network", "", "network"},
 		{"", "cloudflare_zone", "cloudflare", "Zone", "dns", ""},
-		{"projects/p/locations/l/clusters/shop", "", "gcp", "GKE", "service", "cluster"},
+		{"https://container.googleapis.com/v1/projects/p/locations/l/clusters/shop", "", "gcp", "GKE", "service", "cluster"},
 		{"", "kubernetes_deployment_v1", "k8s", "Deployment", "service", "cluster"},
 		// explicit type wins over the ref (function app shares the web app's Azure type)
 		{"/subscriptions/x/resourceGroups/rg/providers/Microsoft.Web/sites/fn", "azurerm_linux_function_app", "azure", "Functions", "function", ""},
@@ -217,13 +217,6 @@ func TestResolveDataServices(t *testing.T) {
 	} {
 		if r := cat.Resolve(tc.ref, tc.typ); r.Service != tc.service || r.Kind != tc.kind {
 			t.Errorf("%s %s: got %+v", tc.ref, tc.typ, r)
-		}
-	}
-	// BigQuery and Bigtable table ids give the same key, so neither is guessed
-	// from the id alone.
-	for _, ref := range []string{"projects/p/datasets/d/tables/t", "projects/p/instances/i/tables/t"} {
-		if r := cat.Resolve(ref, ""); r.Matched {
-			t.Errorf("%s: must not be guessed, got %+v", ref, r)
 		}
 	}
 }
