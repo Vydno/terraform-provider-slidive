@@ -1,3 +1,9 @@
+## Unreleased
+
+BUG FIXES:
+
+* `slidive_bundle`: a `meta` entry with the key `__proto__` no longer disappears from the built site.
+
 ## 0.1.0 (Unreleased)
 
 FEATURES:

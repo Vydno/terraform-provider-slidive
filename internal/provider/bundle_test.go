@@ -2,6 +2,9 @@ package provider
 
 import (
 	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -35,6 +38,102 @@ func TestBuildSite(t *testing.T) {
 	}
 	if doc.Root.Components[0].Detail.Components[1].Kind != "database" {
 		t.Fatal("nested detail lost")
+	}
+}
+
+// hostileSite is a site whose free text is chosen to break spec.js: keys that
+// mean something to a JavaScript object, and text that could end the string
+// literal, the line or a surrounding <script>.
+func hostileSite(t *testing.T) (files map[string]string, meta map[string]string) {
+	t.Helper()
+	text := "`code` ${x} 'single' \"double\" \\ \\\\ \\' \\\" \\n \\u0041 \n\r\t\x00\x7f \u2028\u2029" +
+		" </script><!-- <script> --> ]]> & Привіт é 🚀 \\"
+	meta = map[string]string{"__proto__": "kept", "constructor": "c", "toString": "s", "hasOwnProperty": "h",
+		"": "empty", "10": "ten", "9": "nine", "a": "lower", "A": "upper", text: text}
+	inner := &Layout{ID: "inner", Title: text, Description: text,
+		Components: []Component{{ID: "deep", Title: text, Kind: "service", Description: text, Meta: meta}}}
+	root := &Layout{ID: "root", Title: text, Groups: []Group{{ID: "g", Title: text, Kind: "account", Meta: meta,
+		Components: []Component{{ID: "a", Title: "A", Kind: "service", Meta: meta, Detail: inner, X: ptr(0), Y: ptr(0),
+			Style: &Style{Name: "s", CSS: text}, Sources: []Source{{Kind: "doc", Ref: text, Note: text}}}}}}}
+	files, err := BuildSite(text, nil, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files, meta
+}
+
+// Checks the text of spec.js without running it: one JSON.parse call on a
+// single-quoted literal that unescapes to exactly the JSON of the diagram.
+func TestSpecJSText(t *testing.T) {
+	files, meta := hostileSite(t)
+	js := files["spec.js"]
+	lit, ok := strings.CutPrefix(js, "window.SLIDIVE_SPEC = JSON.parse('")
+	lit, ok2 := strings.CutSuffix(lit, "');\n")
+	if !ok || !ok2 {
+		t.Fatalf("unexpected form of spec.js: %.60q", js)
+	}
+	if i := strings.IndexFunc(lit, func(r rune) bool { return r < ' ' || strings.ContainsRune("\u2028\u2029<>&", r) }); i >= 0 {
+		t.Fatalf("spec.js contains an unescaped %.10q", lit[i:])
+	}
+	var got strings.Builder
+	for i := 0; i < len(lit); i++ {
+		switch lit[i] {
+		case '\'':
+			t.Fatalf("quote ends the literal at %d", i)
+		case '\\':
+			i++
+			if i == len(lit) || (lit[i] != '\\' && lit[i] != '\'') {
+				t.Fatalf("unexpected escape at %d", i)
+			}
+		}
+		got.WriteByte(lit[i])
+	}
+
+	var fromJS, fromJSON siteDoc
+	if err := json.Unmarshal([]byte(got.String()), &fromJS); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(files["spec.json"]), &fromJSON); err != nil {
+		t.Fatal(err)
+	}
+	if !sameJSON(fromJS.Root, fromJSON.Root) || fromJS.Title != fromJSON.Title {
+		t.Fatal("spec.js and spec.json differ")
+	}
+	for k, v := range meta {
+		if got := fromJS.Root.Groups[0].Meta[k]; got != v {
+			t.Errorf("meta[%q] = %q, want %q", k, got, v)
+		}
+	}
+}
+
+// Runs spec.js as the browser does and compares the value with spec.json.
+// JSON.stringify lists own keys only, in order, so equal output means the
+// same keys (including __proto__), values and order at every depth.
+func TestSpecJSEvaluatesToSpecJSON(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed; TestSpecJSText still checks the text of spec.js")
+	}
+	files, _ := hostileSite(t)
+	dir := t.TempDir()
+	for _, f := range []string{"spec.js", "spec.json"} {
+		if err := os.WriteFile(filepath.Join(dir, f), []byte(files[f]), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := exec.Command(node, "-e", `
+		const fs = require('fs');
+		globalThis.window = {};
+		require('vm').runInThisContext(fs.readFileSync('spec.js', 'utf8'));
+		const got = JSON.stringify(window.SLIDIVE_SPEC);
+		const want = JSON.stringify(JSON.parse(fs.readFileSync('spec.json', 'utf8')));
+		if (got !== want) { console.error('spec.js:   ' + got + '\nspec.json: ' + want); process.exit(1); }
+		if (!Object.keys(window.SLIDIVE_SPEC.root.groups[0].meta).includes('__proto__')) {
+			console.error('__proto__ is not an own key'); process.exit(1);
+		}`)
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
 	}
 }
 
