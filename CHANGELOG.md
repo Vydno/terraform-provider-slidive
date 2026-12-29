@@ -1,3 +1,9 @@
+## Unreleased
+
+BUG FIXES:
+
+* `slidive_bundle`: two different layouts with the same `id` in one diagram are now an error. Such a diagram used to build, but search in the viewer found the blocks of only one of the two layouts. If you get this error, give one of the layouts another `id`, and update any `link` that should point to it. The same layout used as `detail` of several components still builds.
+
 ## 0.1.0 (Unreleased)
 
 FEATURES:

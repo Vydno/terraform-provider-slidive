@@ -36,7 +36,7 @@ data "slidive_layout" "orders_api" {
 
 ### Required
 
-- `id` (String) Slide id: lowercase letters, digits and dashes. Used in viewer URLs and as the target of slidive_component.link.
+- `id` (String) Slide id: lowercase letters, digits, '-' and '_'. The target of slidive_component.link. Unique within a diagram: slidive_bundle refuses two different layouts with one id; the same layout can be the detail of several components.
 - `title` (String) Slide title, shown in the breadcrumbs and the slide tree.
 
 ### Optional

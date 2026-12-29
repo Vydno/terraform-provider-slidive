@@ -237,6 +237,8 @@ Checked on `plan`:
 - when a layout has groups, every block has `x`/`y`;
 - two blocks cannot share a cell;
 - `id`s are unique across blocks and groups;
+- layout `id`s are unique within a diagram (`slidive_bundle`); the same layout can still be
+  the `detail` of several blocks;
 - a group's area contains no blocks of other groups;
 - neighbouring groups do not overlap;
 - a `boundary` block stands outside the group's inner area;
