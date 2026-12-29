@@ -113,8 +113,7 @@ Clicking the label of a group opens a panel with its `description`, `meta` and m
 - When a slide has groups, **every** block on it needs `x` and `y`. Automatic placement
   works only on slides without groups.
 - You never set the size of a frame. It is computed from the cells of the group's
-  members, and the gaps between columns and rows widen with the number of nested frames,
-  so frames do not run into each other.
+  members, and the gaps between columns and rows widen with the number of nested frames.
 - The position belongs to the block. A block reused on several slides stands in the same
   cell on each of them.
 
@@ -125,6 +124,10 @@ than its inside. List them in `boundary` instead of `components`, and give them 
 next to the group: the frame then passes through the centre of the block. A group needs at
 least one member or nested group; `boundary` alone is not enough.
 
+`boundary` blocks are not counted in the area of their group. The frame still stretches to
+reach them, so keep the cells between a group and its `boundary` blocks empty: the provider
+does not check them, and a block or another group placed there is drawn inside the frame.
+
 ## Arrows to a group
 
 `from` and `to` of a [relation](relation-kinds.md) accept the `id` of a group, as in
@@ -133,7 +136,7 @@ inside it is not drawn.
 
 ## Errors
 
-The provider checks the grid, so a slide that would come out wrong does not get built:
+The provider checks the grid for these mistakes:
 
 | Rule | Error |
 |---|---|

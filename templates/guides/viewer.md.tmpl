@@ -17,7 +17,7 @@ diagram. It has no dependencies and works both from a web server and from a file
 | `Enter` on a block | the same as a click |
 | `i` on a block | open its details |
 | `E` | expand or collapse everything; on a block with a `detail`, expand that block |
-| `Esc` | close the open menu or panel, else go back |
+| `Esc` | close the open menu or panel, else go one level up |
 | `S` | open or close the slide tree |
 | `/` or `Ctrl`/`⌘`+`K` | search |
 | `+`, `-`, `0` | zoom in, zoom out, back to 100 % |
@@ -29,7 +29,7 @@ diagram. It has no dependencies and works both from a web server and from a file
 ## Moving between levels
 
 Clicking a block that has a `detail` flies the camera into it and shows the next level.
-`Esc` or the breadcrumbs go back. Clicking a block without a `detail`, or the `i` button
+`Esc` or the breadcrumbs go up again. Clicking a block without a `detail`, or the `i` button
 of any block, opens a panel with its description, `meta` and [sources](sources.md).
 
 A block with a `link` has an underlined title and a ↗ button. A click, or `Enter`, follows
@@ -104,8 +104,9 @@ the [group kinds](groups.md) present on the current level.
 
 ## Deep links
 
-The address always describes what is on the screen, so it can be shared, reloaded and used
-with the browser's back button:
+The address holds the current slide and the blocks expanded on it, so it can be shared,
+reloaded and used with the browser's back button. Zoom, tilt and an open panel are not part
+of it:
 
 - `index.html#/orders-api` is the slide behind the block `orders-api`. Deeper levels add
   more ids: `#/orders-api/order-service`. These are the ids of the **blocks** you go
