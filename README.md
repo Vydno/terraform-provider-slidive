@@ -381,6 +381,10 @@ tools/                        tfplugindocs and copywrite (a separate go.mod)
 - `make examples` runs `terraform apply` on the docs examples with the local build; CI
   does the same for Terraform 1.13–1.15.
 - `make lint` = `golangci-lint run` (config in `.golangci.yml`).
+- Every colour of the viewer is a CSS custom property of the `:root` block in
+  `viewer/viewer.css`. The only other colours are the fixed ones of the presentation
+  pointer's artwork (`--art-*`, one block in the same file). `go test ./viewer` fails on a
+  colour literal anywhere else.
 
 ### Releases
 

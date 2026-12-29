@@ -30,11 +30,8 @@
   document.documentElement.style.setProperty('--dur', DUR + 'ms');
 
   // Provider-neutral component kinds; the concrete service ("RDS", "Azure SQL") comes from the spec.
-  var KIND_COLOR = {
-    service: '#60a5fa', function: '#fb923c', database: '#34d399', cache: '#f87171', queue: '#fbbf24',
-    storage: '#a78bfa', gateway: '#2dd4bf', loadbalancer: '#818cf8', cdn: '#22d3ee', dns: '#a3e635',
-    security: '#f43f5e', user: '#f472b6', external: '#94a3b8', generic: '#38bdf8'
-  };
+  // Its colour is the theme token --kind-<kind> in viewer.css.
+  function kindColor(kind) { return 'var(--kind-' + safe(kind) + ', var(--kind-generic))'; }
   var CLOUD = { aws: 'AWS', azure: 'Azure', gcp: 'GCP', cloudflare: 'Cloudflare', k8s: 'K8s' };
   var ICON = {
     service: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6"/>',
@@ -389,7 +386,7 @@
       kind.appendChild(el('span', 'gdot'));
       kind.appendChild(el('span', 'klabel', groupLabel(c)));
     } else {
-      kind.style.setProperty('--accent', KIND_COLOR[c.kind] || KIND_COLOR.generic);
+      kind.style.setProperty('--accent', kindColor(c.kind));
       kind.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICON[c.kind] || ICON.generic) + '</svg>';
       var label = el('span', 'klabel', c.service || c.kind);
       if (c.service) label.title = c.kind;
@@ -405,7 +402,7 @@
     var slot = el('div', 'slot' + (c.detail ? ' has-detail' : '') + (link ? ' linked' : ''));
     slot.dataset.id = c.id;
     slot.style.cssText = 'left:' + r.x + 'px;top:' + r.y + 'px;width:' + r.w + 'px;height:' + r.h + 'px;' +
-      '--accent:' + (KIND_COLOR[c.kind] || KIND_COLOR.generic);
+      '--accent:' + kindColor(c.kind);
     // .hit stays flat on the floor: hover/click keep working while the card lifts
     slot.appendChild(el('div', 'hit'));
     slot.appendChild(el('div', 'shadow'));
@@ -492,7 +489,7 @@
     zone.dataset.id = c.id;
     zone.dataset.key = key;
     zone.style.cssText = 'left:' + r.x + 'px;top:' + r.y + 'px;width:' + r.w + 'px;height:' + r.h + 'px;' +
-      'transform:translateZ(' + lift + 'px);--accent:' + (KIND_COLOR[c.kind] || KIND_COLOR.generic);
+      'transform:translateZ(' + lift + 'px);--accent:' + kindColor(c.kind);
     var frame = el('div', 'zframe' + styleClass(c.style));
     zone.appendChild(frame);
     var head = el('div', 'zhead');
@@ -856,7 +853,7 @@
     b.type = 'button';
     b.title = title + ' · ' + n + ' block' + (n === 1 ? '' : 's');
     var dot = el('span', 'dot');
-    if (comp) dot.style.setProperty('--accent', KIND_COLOR[comp.kind] || KIND_COLOR.generic);
+    if (comp) dot.style.setProperty('--accent', kindColor(comp.kind));
     b.appendChild(dot);
     b.appendChild(el('span', 'name', title));
     b.appendChild(el('span', 'count', String(n)));
@@ -1770,7 +1767,7 @@
       var li = el('li', 'sr-opt');
       li.id = 'sr-' + i;
       li.setAttribute('role', 'option');
-      li.style.setProperty('--accent', KIND_COLOR[c.kind] || KIND_COLOR.generic);
+      li.style.setProperty('--accent', kindColor(c.kind));
       li.appendChild(el('span', 'dot'));
       var text = el('span', 'sr-text');
       text.appendChild(marked(c.title, tokens)).className = 'sr-title';
@@ -1848,32 +1845,32 @@
   // arrow, a pointing hand or a teacher's pointer stick. It is drawn over the
   // page and follows the mouse; the system cursor is hidden while it is on.
   // `hot` is the tip as a fraction of the drawing; `size` its width at 1x.
-  var INK = '#0b1020';
+  // Its colours are the --art-* properties in viewer.css.
   var POINTERS = {
     none: { name: 'Default' },
     laser: { name: 'Laser', size: 18, ratio: 1, hot: [0.5, 0.5] },
     spotlight: { name: 'Spotlight', size: 26, ratio: 1, hot: [0.5, 0.5], radius: 150 },
     arrow: { name: 'Arrow', size: 42, ratio: 32 / 24, hot: [2 / 24, 2 / 32],
-      svg: '<svg viewBox="0 0 24 32"><path d="M2 2v24l6.5-6 4 9.5 4-1.7-3.9-9.2H21z" fill="#facc15" stroke="' + INK +
-        '" stroke-width="1.6" stroke-linejoin="round"/></svg>' },
+      svg: '<svg viewBox="0 0 24 32"><path d="M2 2v24l6.5-6 4 9.5 4-1.7-3.9-9.2H21z" style="fill:var(--art-arrow);stroke:var(--art-ink)"' +
+        ' stroke-width="1.6" stroke-linejoin="round"/></svg>' },
     hand: { name: 'Hand', size: 50, ratio: 36 / 32, hot: [13.5 / 32, 1.2 / 36],
       svg: (function () {
         var shapes = '<rect x="11" y="1" width="5" height="19" rx="2.5"/>' +
           '<rect x="15.4" y="10" width="4.6" height="11" rx="2.3"/><rect x="19.5" y="11.2" width="4.6" height="10" rx="2.3"/>' +
           '<rect x="23.6" y="12.8" width="4.4" height="9" rx="2.2"/><rect x="11" y="15" width="17" height="14" rx="5"/>' +
           '<rect x="5" y="15.5" width="6.5" height="12" rx="3" transform="rotate(-32 8 24)"/>';
-        return '<svg viewBox="0 0 32 36"><g fill="' + INK + '" stroke="' + INK + '" stroke-width="2.6" stroke-linejoin="round">' + shapes +
-          '<rect x="12.5" y="27" width="14" height="8" rx="1.8"/></g><g fill="#fff7ed">' + shapes + '</g>' +
-          '<rect x="12.5" y="27.5" width="14" height="7" rx="1.5" fill="#38bdf8"/>' +
-          '<path d="M15.5 13v6M19.6 14.2v5.6M23.7 15.8v4.6" stroke="' + INK + '" stroke-width="1.1" stroke-linecap="round"/></svg>';
+        return '<svg viewBox="0 0 32 36"><g style="fill:var(--art-ink);stroke:var(--art-ink)" stroke-width="2.6" stroke-linejoin="round">' + shapes +
+          '<rect x="12.5" y="27" width="14" height="8" rx="1.8"/></g><g style="fill:var(--art-hand)">' + shapes + '</g>' +
+          '<rect x="12.5" y="27.5" width="14" height="7" rx="1.5" style="fill:var(--art-hand-cuff)"/>' +
+          '<path d="M15.5 13v6M19.6 14.2v5.6M23.7 15.8v4.6" style="stroke:var(--art-ink)" stroke-width="1.1" stroke-linecap="round"/></svg>';
       })() },
     stick: { name: 'Pointer stick', size: 230, ratio: 1, hot: [5 / 200, 5 / 200],
       svg: '<svg viewBox="0 0 200 200"><defs><linearGradient id="ptr-wood" x1="0" y1="1" x2="1" y2="0">' +
-        '<stop offset="0" stop-color="#7c4a1e"/><stop offset=".45" stop-color="#d69a5a"/><stop offset="1" stop-color="#8a5526"/>' +
+        '<stop offset="0" style="stop-color:var(--art-stick-dark)"/><stop offset=".45" style="stop-color:var(--art-stick-light)"/><stop offset="1" style="stop-color:var(--art-stick-end)"/>' +
         '</linearGradient></defs>' +
-        '<path d="M6.2 3.8L196.2 187.8 187.8 196.2 3.8 6.2z" fill="url(#ptr-wood)" stroke="' + INK + '" stroke-width="1.4" stroke-linejoin="round"/>' +
-        '<path d="M6.2 3.8L22 18.4 18.4 22 3.8 6.2z" fill="#e11d48" stroke="' + INK + '" stroke-width="1.4" stroke-linejoin="round"/>' +
-        '<path d="M156 151.4L164.6 159.4 159.4 164.6 151.4 156z" fill="' + INK + '" opacity=".55"/></svg>' }
+        '<path d="M6.2 3.8L196.2 187.8 187.8 196.2 3.8 6.2z" fill="url(#ptr-wood)" style="stroke:var(--art-ink)" stroke-width="1.4" stroke-linejoin="round"/>' +
+        '<path d="M6.2 3.8L22 18.4 18.4 22 3.8 6.2z" style="fill:var(--art-stick-tip);stroke:var(--art-ink)" stroke-width="1.4" stroke-linejoin="round"/>' +
+        '<path d="M156 151.4L164.6 159.4 159.4 164.6 151.4 156z" style="fill:var(--art-ink)" opacity=".55"/></svg>' }
   };
   var pointerEl = document.getElementById('pointer'), spotEl = document.getElementById('spotlight');
   var trailEl = document.getElementById('trail'), trailCtx = trailEl.getContext('2d');
@@ -1931,9 +1928,10 @@
     ptr.trail = ptr.trail.filter(function (p) { return now - p.t < TRAIL_MS; });
     var dot = POINTERS.laser.size * ptr.scale;
     trailCtx.lineCap = 'round';
+    var rgb = getComputedStyle(trailEl).getPropertyValue('--art-laser-trail');
     for (var i = 1; i < ptr.trail.length; i++) {
       var a = ptr.trail[i - 1], b = ptr.trail[i], life = 1 - (now - b.t) / TRAIL_MS;
-      trailCtx.strokeStyle = 'rgba(255, 45, 45, ' + (0.55 * life).toFixed(3) + ')';
+      trailCtx.strokeStyle = 'rgba(' + rgb + ', ' + (0.55 * life).toFixed(3) + ')';
       trailCtx.lineWidth = Math.max(1, dot * 0.55 * life);
       trailCtx.beginPath();
       trailCtx.moveTo(a.x, a.y);
