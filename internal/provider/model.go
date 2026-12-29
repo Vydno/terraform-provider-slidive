@@ -3,6 +3,7 @@ package provider
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"regexp"
 	"sort"
 	"strings"
@@ -407,6 +408,60 @@ func (l *Layout) validate() error {
 		}
 	}
 	return nil
+}
+
+// place gives a cell to every block of a layout that mixes blocks with and
+// without coordinates. Blocks with both x and y stay where they are; a block
+// with only x (or only y) takes the first free cell of that column (or row);
+// the rest fill the free cells row by row, in declaration order, in a grid as
+// wide as the viewer's own. Call it after validate.
+//
+// A layout without any coordinates is left alone: the viewer places it, by the
+// same row-by-row rule. A layout with groups has nothing to place, since
+// validate requires both coordinates there.
+func (l *Layout) place() {
+	taken := map[cell]bool{}
+	mixed := false
+	for _, c := range l.Components {
+		mixed = mixed || c.X != nil || c.Y != nil
+		if c.X != nil && c.Y != nil {
+			taken[cell{*c.X, *c.Y}] = true
+		}
+	}
+	if !mixed || len(l.Groups) > 0 {
+		return
+	}
+	put := func(c *Component, p cell) {
+		taken[p] = true
+		c.X, c.Y = &p.x, &p.y
+	}
+	for i := range l.Components {
+		c := &l.Components[i]
+		if (c.X == nil) == (c.Y == nil) {
+			continue
+		}
+		var p cell
+		if c.X != nil {
+			for p.x = *c.X; taken[p]; p.y++ {
+			}
+		} else {
+			for p.y = *c.Y; taken[p]; p.x++ {
+			}
+		}
+		put(c, p)
+	}
+	cols := int64(math.Ceil(math.Sqrt(float64(len(l.Components))))) // as in geom() of viewer.js
+	var next int64
+	for i := range l.Components {
+		c := &l.Components[i]
+		if c.X != nil {
+			continue
+		}
+		for taken[cell{next % cols, next / cols}] {
+			next++
+		}
+		put(c, cell{next % cols, next / cols})
+	}
 }
 
 func siblingsApart(gs []*groupGeo) error {

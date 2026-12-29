@@ -3,6 +3,7 @@
 BUG FIXES:
 
 * `slidive_bundle`: two different layouts with the same `id` in one diagram are now an error. Such a diagram used to build, but search in the viewer found the blocks of only one of the two layouts. If you get this error, give one of the layouts another `id`, and update any `link` that should point to it. The same layout used as `detail` of several components still builds.
+* `slidive_layout`: when only some blocks of a layout have `x`/`y`, the others no longer land on top of them. Blocks with both coordinates keep their cell, a block with only one takes the first free cell of that column or row, and the rest fill the free cells row by row in declaration order. Blocks without both coordinates may move in such layouts; layouts where every block has coordinates, or none has, do not change.
 
 ## 0.1.0 (Unreleased)
 

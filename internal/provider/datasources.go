@@ -272,9 +272,12 @@ func (d *componentDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp
 			"id":          schema.StringAttribute{Required: true, Description: "Unique within its layout; used in deep links."},
 			"description": schema.StringAttribute{Optional: true, Description: "Short markdown (paragraphs, - lists, `code`, **bold**)."},
 			"meta":        schema.MapAttribute{Optional: true, ElementType: types.StringType, Description: "Key/value facts; merged over facts parsed from ref."},
-			"x":           schema.Int64Attribute{Optional: true, Description: "Grid column. Auto-placed when omitted (required when the layout has groups)."},
-			"y":           schema.Int64Attribute{Optional: true, Description: "Grid row."},
-			"detail":      schema.StringAttribute{Optional: true, Description: "slidive_layout.spec shown when the component is zoomed into."},
+			"x": schema.Int64Attribute{Optional: true, Description: "Grid column. Required when the layout has groups. Without groups, blocks with both x and y keep their cell, " +
+				"a block with only one of them takes the first free cell of that column or row, " +
+				"and the rest fill the free cells row by row in the order of slidive_layout.components, " +
+				"in a grid from x = 0, y = 0 with as many columns as the square root of the number of blocks, rounded up."},
+			"y":      schema.Int64Attribute{Optional: true, Description: "Grid row. Required and auto-placed like x."},
+			"detail": schema.StringAttribute{Optional: true, Description: "slidive_layout.spec shown when the component is zoomed into."},
 			"link": schema.SingleNestedAttribute{Optional: true,
 				Description: "For a box that stands for something drawn on another slide: the card gets a tab that opens that slide, " +
 					"and a click goes to the linked block (its own slide when it has one, else its slide with the block highlighted). " +
@@ -464,6 +467,7 @@ func (d *layoutDS) Read(ctx context.Context, req datasource.ReadRequest, resp *d
 		resp.Diagnostics.AddError("Invalid slidive_layout", err.Error())
 		return
 	}
+	l.place()
 	setSpec(ctx, "layout", l, &m.Spec, &m, resp)
 }
 
