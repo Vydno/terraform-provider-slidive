@@ -1,6 +1,7 @@
 # Builds and signs a release in the layout the Terraform Registry expects:
 # per-platform zips, a SHA256SUMS file, its detached GPG signature and the
-# registry manifest. Based on hashicorp/terraform-provider-scaffolding-framework.
+# registry manifest. Next to them goes the demo bundle for websites
+# (.github/scripts/demo-bundle.sh). Based on hashicorp/terraform-provider-scaffolding-framework.
 # Run by .github/workflows/release.yml when a v* tag is pushed.
 version: 2
 before:
@@ -32,10 +33,21 @@ builds:
       - goos: windows
         goarch: arm
     binary: '{{ .ProjectName }}_v{{ .Version }}'
+    hooks:
+      # The demo bundle is built with the binary that this machine can run. The
+      # hook runs for every platform and does nothing for the others.
+      post:
+        - cmd: >-
+            sh -c 'test "$1" != "$2" || exec .github/scripts/demo-bundle.sh "$3" "$4" "$5"' demo-bundle
+            {{ .Os }}_{{ .Arch }} {{ .Runtime.Goos }}_{{ .Runtime.Goarch }}
+            "{{ .Path }}" {{ .Version }} dist/demo
+          output: true
 archives:
   - formats:
       - zip
     name_template: '{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}'
+# The demo bundle is not in SHA256SUMS: the Terraform Registry reads that file as
+# the list of provider archives. It has a checksum file of its own.
 checksum:
   extra_files:
     - glob: 'terraform-registry-manifest.json'
@@ -57,6 +69,8 @@ release:
   extra_files:
     - glob: 'terraform-registry-manifest.json'
       name_template: '{{ .ProjectName }}_{{ .Version }}_manifest.json'
+    - glob: 'dist/demo/slidive-demo_{{ .Version }}.zip'
+    - glob: 'dist/demo/slidive-demo_{{ .Version }}.zip.sha256'
   # Uncomment to inspect the release on GitHub before it goes live:
   # draft: true
 changelog:

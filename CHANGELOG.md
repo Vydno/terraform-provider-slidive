@@ -8,6 +8,10 @@ BUG FIXES:
 * `sources` accepts a source passed as a whole object, e.g. `sources = [each.value.src]` in a `for_each` block; `terraform validate` no longer reports its `kind` and `ref` as missing.
 * Viewer: a layout, block or cloud named like a built-in property of JavaScript objects (`constructor`, for example) no longer breaks the diagram.
 
+ENHANCEMENTS:
+
+* Releases carry `slidive-demo_<version>.zip`: the viewer and the built examples with their source, for serving the demo on a website without Terraform.
+
 ## 0.1.0 (Unreleased)
 
 FEATURES:

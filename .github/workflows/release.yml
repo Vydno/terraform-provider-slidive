@@ -79,8 +79,15 @@ jobs:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
           passphrase: ${{ secrets.PASSPHRASE }}
 
+      # GoReleaser applies the examples with the binary it built, for the demo bundle.
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        if: steps.tag.outputs.tag != ''
+        with:
+          terraform_version: '1.15.*'
+          terraform_wrapper: false
+
       # Zips per platform, SHA256SUMS, its detached signature and the registry
-      # manifest; the release body is the notes the script wrote.
+      # manifest, and the demo bundle; the release body is the notes the script wrote.
       - name: Run GoReleaser
         if: steps.tag.outputs.tag != ''
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
