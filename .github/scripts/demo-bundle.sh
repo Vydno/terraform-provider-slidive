@@ -13,8 +13,12 @@
 #   examples/ID/source/          the Terraform source
 #   examples/ID/site/            index.html, spec.js and spec.json
 #
-# Run by GoReleaser after it has built the binary, and by `make demo-bundle`.
-# Needs terraform (or TF), jq, zip and network access for hashicorp/local.
+# Run by `make demo-bundle`: by hand, in the tests, and in the release workflow
+# in a job of its own that holds neither the signing key nor a token that can
+# write (.github/workflows/release.yml). It runs Terraform and a downloaded
+# provider, so it must not run where those are.
+# Needs terraform (or TF), jq, zip and network access for hashicorp/local, whose
+# version and checksums are pinned in demo-bundle.lock.hcl beside this script.
 set -euo pipefail
 
 EXAMPLES=(shop floodwatch playcount)
@@ -25,7 +29,8 @@ if (($# != 3)); then
 fi
 binary=$1 version=$2 out=$3
 tf=${TF:-terraform}
-# Terraform and the providers it downloads have no use for the release token.
+# Terraform and the providers it downloads have no use for a token. This is a
+# second line only: the job that runs this must not hold one worth taking.
 unset GITHUB_TOKEN GH_TOKEN
 
 die() {
@@ -41,6 +46,8 @@ mkdir -p "$out"
 binary=$(cd "$(dirname "$binary")" && pwd)/$(basename "$binary")
 out=$(cd "$out" && pwd)
 cd "$(dirname "$0")/../.."
+lock=$PWD/.github/scripts/demo-bundle.lock.hcl
+[[ -f $lock ]] || die "no lock file at $lock"
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -74,6 +81,9 @@ for id in "${EXAMPLES[@]}"; do
 		cp "$f" "$work/"
 		cp "$f" "$example/source/"
 	done
+	# hashicorp/local comes at the pinned version with the pinned checksums, or
+	# init fails. Terraform adds the entry of the binary under test itself.
+	cp "$lock" "$work/.terraform.lock.hcl"
 	echo "demo bundle: applying examples/$id"
 	"$tf" -chdir="$work" init -input=false -no-color >"$tmp/log" || { cat "$tmp/log" >&2; die "init of $id failed"; }
 	"$tf" -chdir="$work" apply -auto-approve -input=false -no-color >"$tmp/log" || { cat "$tmp/log" >&2; die "apply of $id failed"; }

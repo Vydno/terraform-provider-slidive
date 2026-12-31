@@ -457,8 +457,12 @@ The checksum is in `slidive-demo_<version>.zip.sha256`, in the format of `sha256
 not in the signed `SHA256SUMS`, which the Terraform Registry reads as the list of provider
 archives.
 
-GoReleaser builds the bundle with `.github/scripts/demo-bundle.sh`, right after the provider.
-To add an example, add its directory to the list in that script.
+`make demo-bundle` builds it with `.github/scripts/demo-bundle.sh`. In a release it is
+built in a job of its own, which can read the repository and nothing else: building it runs
+Terraform and the downloaded `hashicorp/local`, so it is kept away from the signing key and
+the token that publishes. The version and checksums of `hashicorp/local` are pinned in
+`.github/scripts/demo-bundle.lock.hcl`. To add an example, add its directory to the list in
+the script.
 
 ### Protecting `main` and the tags
 

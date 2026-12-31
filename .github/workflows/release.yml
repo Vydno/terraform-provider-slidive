@@ -2,8 +2,13 @@
 # PRs merged since the last tag ask for a release (.github/scripts/release.sh,
 # README "Releases"), and the same run builds, signs and publishes that tag as a
 # GitHub release in the layout the Terraform Registry reads. Both happen in
-# one job: a tag pushed with GITHUB_TOKEN does not start other workflows, so
+# one run: a tag pushed with GITHUB_TOKEN does not start other workflows, so
 # an "on: push: tags" workflow would never see it.
+#
+# Three jobs, so that the demo bundle is built apart from the secrets. Building
+# it runs Terraform and a provider downloaded from the registry; the "demo" job
+# can only read the repository, and has neither the signing key nor a token
+# that can write. "publish" takes the finished archive and never runs it.
 #
 # Runs are queued, never run in parallel: two would read the same latest tag
 # and race to push the same next version. GitHub keeps one pending run per
@@ -32,15 +37,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Release
+  tag:
+    name: Tag
     # workflow_dispatch can be started on any branch; only main is released.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     permissions:
-      contents: write # push the tag, create the release
+      contents: write # push the tag
       pull-requests: read # look up the PR that merged each commit
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       # Full history and every tag: the script walks main back to the last
       # tag. No persisted credentials: the script pushes the tag with GH_TOKEN.
@@ -49,7 +56,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # Notes go outside the work tree: GoReleaser refuses a dirty one.
       - name: Tag the release
         id: tag
         run: .github/scripts/release.sh tag
@@ -58,41 +64,106 @@ jobs:
           VERSION: ${{ inputs.version }}
           NOTES_FILE: ${{ runner.temp }}/release-notes.md
 
-      # The tag is HEAD unless an existing tag is published again.
-      - name: Check out the tag
+      - name: Keep the release notes for the publish job
         if: steps.tag.outputs.tag != ''
-        run: git checkout --quiet "refs/tags/$TAG"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/release-notes.md
+          if-no-files-found: error
+          retention-days: 1
+
+  # No secrets and a read-only token here: this job runs Terraform and the
+  # downloaded hashicorp/local. Do not add the signing key or write permissions.
+  demo:
+    name: Demo bundle
+    needs: tag
+    if: needs.tag.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      # The tag is HEAD unless an existing tag is published again.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.tag.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          cache: false # a release builds from scratch
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: '1.15.*'
+          terraform_wrapper: false
+      # The bundle holds what the provider writes, not the provider, so the
+      # binary of this runner serves; the published ones are built in "publish".
+      - name: Build the demo bundle
+        run: |
+          version=${TAG#v}
+          CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=$version" -o "$RUNNER_TEMP/terraform-provider-slidive" .
+          .github/scripts/demo-bundle.sh "$RUNNER_TEMP/terraform-provider-slidive" "$version" "$RUNNER_TEMP/demo"
         env:
-          TAG: ${{ steps.tag.outputs.tag }}
+          TAG: ${{ needs.tag.outputs.tag }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: demo-bundle
+          path: ${{ runner.temp }}/demo/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish
+    needs: [tag, demo]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # create the release
+    steps:
+      # Full history: GoReleaser reads the tags.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.tag.outputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        if: steps.tag.outputs.tag != ''
         with:
           go-version-file: 'go.mod'
           cache: false # a release builds from scratch
 
+      # Both go outside the work tree: GoReleaser refuses a dirty one.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: demo-bundle
+          path: ${{ runner.temp }}/demo
+
+      # The archive is attached as it came; nothing from it is run here.
+      - name: Check the demo bundle against its checksum
+        working-directory: ${{ runner.temp }}/demo
+        run: sha256sum --check --strict "slidive-demo_${TAG#v}.zip.sha256"
+        env:
+          TAG: ${{ needs.tag.outputs.tag }}
+
       - name: Import GPG key
-        if: steps.tag.outputs.tag != ''
         uses: crazy-max/ghaction-import-gpg@2dc316deee8e90f13e1a351ab510b4d5bc0c82cd # v7.0.0
         id: import_gpg
         with:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
           passphrase: ${{ secrets.PASSPHRASE }}
 
-      # GoReleaser applies the examples with the binary it built, for the demo bundle.
-      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
-        if: steps.tag.outputs.tag != ''
-        with:
-          terraform_version: '1.15.*'
-          terraform_wrapper: false
-
       # Zips per platform, SHA256SUMS, its detached signature and the registry
       # manifest, and the demo bundle; the release body is the notes the script wrote.
       - name: Run GoReleaser
-        if: steps.tag.outputs.tag != ''
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           args: release --clean --release-notes ${{ runner.temp }}/release-notes.md
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GPG_FINGERPRINT: ${{ steps.import_gpg.outputs.fingerprint }}
+          DEMO_DIR: ${{ runner.temp }}/demo
