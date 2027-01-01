@@ -135,7 +135,7 @@ data "slidive_component" "zone" {
 - **`type`** is a Terraform resource type or any type of your own. When both `ref`
   and `type` are set, `type` wins.
 - **Precedence**: an explicit value, then the catalog, then `generic` plus a warning on
-  `plan` that lists the keys worth adding to the catalog.
+  `plan` that asks for `type` and lists the keys worth adding to the catalog.
 - **The built-in catalog** (`internal/provider/catalog.json`, about 150 entries)
   covers AWS, Azure, GCP, Cloudflare and Kubernetes (including `helm_release`).
 

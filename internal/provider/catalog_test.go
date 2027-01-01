@@ -66,7 +66,7 @@ func TestResolveBuiltin(t *testing.T) {
 		{"arn:aws:ec2:eu-central-1:1:vpc/vpc-0a1b2c3d", "", "aws", "VPC", "", "network"},
 		{"projects/p/global/networks/main", "", "gcp", "VPC network", "", "network"},
 		{"", "cloudflare_zone", "cloudflare", "Zone", "dns", ""},
-		{"projects/p/locations/l/clusters/shop", "", "gcp", "GKE", "service", "cluster"},
+		{"https://container.googleapis.com/v1/projects/p/locations/l/clusters/shop", "", "gcp", "GKE", "service", "cluster"},
 		{"", "kubernetes_deployment_v1", "k8s", "Deployment", "service", "cluster"},
 		// explicit type wins over the ref (function app shares the web app's Azure type)
 		{"/subscriptions/x/resourceGroups/rg/providers/Microsoft.Web/sites/fn", "azurerm_linux_function_app", "azure", "Functions", "function", ""},
@@ -219,19 +219,15 @@ func TestResolveDataServices(t *testing.T) {
 			t.Errorf("%s %s: got %+v", tc.ref, tc.typ, r)
 		}
 	}
-	// Dataset ids are shared by BigQuery, Healthcare and Vertex AI, and BigQuery
-	// and Bigtable table ids give the same key, so none is guessed from the id
-	// alone. The same holds for instances (Spanner, Bigtable, Cloud SQL), jobs
-	// (Dataflow, Cloud Run) and databases (Spanner, Firestore), and a Glue ARN
-	// of another type is not a job, a crawler or a database.
+	// Dataset ids with a location are shared by Healthcare and Vertex AI, so none
+	// is guessed from the id alone. The same holds for instances (Spanner,
+	// Bigtable, Cloud SQL) and jobs (Dataflow, Cloud Run), and a Glue ARN of
+	// another type is not a job, a crawler or a database. TestResolveBareGCPID has
+	// the GCP ids that a single service uses.
 	for _, ref := range []string{
-		"projects/p/datasets/d",
 		"projects/p/locations/l/datasets/d",
-		"projects/p/datasets/d/tables/t",
-		"projects/p/instances/i/tables/t",
 		"projects/p/instances/i",
 		"projects/p/locations/l/jobs/j",
-		"projects/p/databases/d",
 		aws("glue", "workflow/nightly"),
 	} {
 		if r := cat.Resolve(ref, ""); r.Matched {
