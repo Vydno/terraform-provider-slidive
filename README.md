@@ -63,7 +63,7 @@ local build does not depend on the registry. Your `~/.terraformrc` is not change
 
 ## Documentation
 
-The same pages are in the Terraform Registry.
+The Terraform Registry shows these pages as they were at each release, so it can be behind `main`.
 
 | Guide | What is in it |
 |---|---|

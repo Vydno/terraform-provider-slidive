@@ -82,7 +82,8 @@ You can set both. `title` and `meta` then still come from `ref`. For `kind`, `se
 
 1. the value you set;
 2. the catalog entry for exactly this `type`;
-3. the catalog entries for the `ref`, the most specific key first: a subnet before its network;
+3. the catalog entries for the `ref`, a subnet before its network; some GCP ids have
+   [an order of their own](#how-entries-combine);
 4. a catalog entry whose key ends in `*`, for `type` and then for `ref`;
 5. for `cloud` only, the `ref` itself.
 
@@ -119,14 +120,16 @@ until you set `type`:
 | `projects/p/locations/l/services/s` | Cloud Run v2, Dataproc Metastore | `google_cloud_run_v2_service` for Cloud Run |
 | `projects/p/instances/i` | Spanner, Bigtable, Cloud SQL | `google_bigtable_instance` for Bigtable |
 
-The host of a self link names the service, so `ref = google_container_cluster.main.self_link`
-shows GKE without a `type`.
+A self link names the service, in its host or, for `www.googleapis.com`, at the start of its
+path. So `ref = google_container_cluster.main.self_link` shows GKE without a `type`.
 
 ## The built-in catalog
 
 The provider ships with about 150 entries for AWS, Azure, GCP, Cloudflare and
 Kubernetes (including `helm_release`). For any other resource type of these five it
-still knows the cloud, and warns that it has no `kind`.
+still knows the cloud, and warns that it has no `kind`. All entries, with their keys,
+are in
+[`internal/provider/catalog.json`](https://github.com/Vydno/terraform-provider-slidive/blob/main/internal/provider/catalog.json).
 
 ## Your own catalog
 
@@ -198,13 +201,21 @@ the example, `type:datadog_*` gives only the cloud.
 ### How entries combine
 
 - For the same key, your entry is checked before the built-in one.
-- A more specific key goes first, no matter who wrote it. Your `aws:rds` does not relabel a
-  database instance, because the built-in catalog has `aws:rds:db`. Use the exact key,
-  `aws:rds:db`, to change it.
+- Among the exact keys of an AWS or Azure `ref`, the more specific one goes first, no matter
+  who wrote it. Your `aws:rds` does not relabel a database instance, because the built-in
+  catalog has `aws:rds:db`. Use that key, `aws:rds:db`, to change it.
+- For GCP it depends on the form of the `ref`. For a bare id, and for a self link whose host
+  contains a location, such as `us-central1-run.googleapis.com`, `gcp:<collection>` goes before
+  `gcp:<api>:<collection>`. For any other self link it is the other way round. So your
+  `gcp:datasets` relabels the BigQuery dataset `projects/p/datasets/d`, but not the self link
+  of the same dataset.
 - Fields are merged one by one. The "Kafka (MSK)" entry replaces only the label; `kind`
   and `cloud` still come from the built-in entry for MSK.
 - An exact key always beats a pattern. Your `type:aws_*` does not override the built-in
   entry for `type:aws_db_instance`.
+- Patterns are not ordered by length. They are tried for the `type` first, then for the keys
+  of the `ref` in the order above. For the same key, yours go first, in the order you list
+  them, then the built-in ones. So list `type:acme_job_*` before `type:acme_*`.
 - An exact `type:` key beats a key taken from `ref`. To change the label for blocks declared
   either way, list both keys in `match`, as the MSK entry does.
 - `cloud` in an entry works like the other fields: it wins over the cloud that `ref`
