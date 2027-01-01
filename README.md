@@ -462,7 +462,8 @@ built in a job of its own, which can read the repository and nothing else: build
 Terraform and the downloaded `hashicorp/local`, so it is kept away from the signing key and
 the token that publishes. The version and checksums of `hashicorp/local` are pinned in
 `.github/scripts/demo-bundle.lock.hcl`. To add an example, add its directory to the list in
-the script.
+the script. The script fails if an example draws a block as `generic`, which the provider only
+warns about.
 
 ### Protecting `main` and the tags
 
