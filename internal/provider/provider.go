@@ -29,7 +29,8 @@ func (p *slidiveProvider) Schema(_ context.Context, _ provider.SchemaRequest, re
 			"catalog": schema.StringAttribute{
 				Optional: true,
 				Description: "Extra catalog entries as a JSON array, e.g. file(\"catalog.json\") or jsonencode([...]). " +
-					"Its value must be known at plan time (literals, variables, file()), unless the data sources that need it are read during apply. " +
+					"Its value must be known at plan time (literals, variables, file()), unless the data sources that need it are read during apply; " +
+					"a block that sets kind, cloud and service itself does not need it. " +
 					"An unknown field or a key that can never match is an error. " +
 					"Entry: {match = [\"type:<resource type>\" | \"aws:...\" | \"azure:...\" | \"gcp:...\"], cloud, service, kind, group_kind}. " +
 					"Custom entries take precedence over the built-in catalog and may override single fields (e.g. only the label).",
@@ -104,9 +105,14 @@ func (h *catalogHolder) Configure(_ context.Context, req datasource.ConfigureReq
 	}
 }
 
-func (h *catalogHolder) catalog() (*Catalog, error) {
-	if h.cat != nil || h.err != nil {
-		return h.cat, h.err
+// catalog returns the provider's catalog. When that is not available, it is an
+// error if the result is needed; otherwise the built-in catalog stands in.
+func (h *catalogHolder) catalog(needed bool) (*Catalog, error) {
+	if h.cat != nil {
+		return h.cat, nil
+	}
+	if h.err != nil && needed {
+		return nil, h.err
 	}
 	return BuiltinCatalog()
 }

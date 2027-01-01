@@ -167,7 +167,9 @@ func resolveIdentity(h *catalogHolder, what, id string, ref, tfType, kind, cloud
 	refS, typeS := ref.ValueString(), tfType.ValueString()
 	var r Resolved
 	if refS != "" || typeS != "" {
-		cat, err := h.catalog()
+		// The catalog gives only kind, cloud and service; title and meta are
+		// parsed from ref. A block that sets all three does not depend on it.
+		cat, err := h.catalog(out.Kind == "" || out.Cloud == "" || out.Service == "")
 		if err != nil {
 			diags.AddError("Slidive catalog is not available", err.Error())
 			return out
