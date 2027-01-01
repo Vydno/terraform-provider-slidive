@@ -7,8 +7,9 @@ top-level slides, paged through like an ordinary presentation, where each slide 
 whole drill-down tree. The typical deck is a few lead-in slides, then the main
 architecture slide.
 
-References to the code are to commit `89ee30c`. "Tried" marks what a throwaway prototype
-of the provider and the viewer showed; none of it is in this repository.
+References to the code are to `main` at `8c7a8fb`. "Tried" marks what a throwaway
+prototype of the provider and the viewer showed; it was built on `89ee30c`, was not
+repeated on later code, and none of it is in this repository.
 
 Three words are used strictly:
 
@@ -19,7 +20,9 @@ Three words are used strictly:
 
 ## Owner choices
 
-Each has a baseline that the rest of this document assumes.
+**All ten are open.** None has been taken by the owner yet, and #13 stays open until they
+are. Each has a baseline that the rest of this document assumes so that it can be read as
+one design; a different answer changes the sections that build on it.
 
 | # | Question | Baseline | Alternative, and what it changes |
 |---|---|---|---|
@@ -28,7 +31,7 @@ Each has a baseline that the rest of this document assumes.
 | 3 | How is a text slide written? | A data source, `slidive_text`, whose `spec` goes into `slides`. | An object written inside `slides`. Shorter for one slide, but every item becomes an object with a "one of" rule, and diagram slides get wordier too. |
 | 4 | What does "next" do deep inside a slide? | Goes to the next slide from any depth. | First climbs one level per press. Safer against a stray press, but leaving a slide three levels deep takes four presses. |
 | 5 | How does a slide look when paged back to? | Top level, zones closed, always the same. | As it was left. Handy in a discussion, but the picture then depends on what was clicked before. |
-| 6 | Which keys page? | `PageDown`/`PageUp` always; `→`/`←` too while the slide is not zoomed. | `PageDown`/`PageUp` only. No key with two meanings, but a presenter's first guess, `→`, does nothing. |
+| 6 | Which keys page? | `PageDown`/`PageUp` always; `→`/`←` too while the slide is not zoomed. Expanding one block usually zooms in, and then `→` pans instead of paging; see [Keys](#keys). | `PageDown`/`PageUp` only. No key with two meanings, but a presenter's first guess, `→`, does nothing. |
 | 7 | What does `Esc` do on a slide's top level? | Nothing, as today. | Opens the slide tree as an overview. `Esc` then no longer only means "back" or "close". |
 | 8 | How is a slide named in the address? | By id: `#/~platform/orders-api`. | By number: `#/~2/orders-api`. Shorter, but reordering the deck silently sends old links elsewhere. |
 | 9 | A root site becomes a deck: what do its old links open? | The same place, in the first slide that has it. | The first slide of the deck. Saves about five lines in `resolve`, and breaks links already shared. |
@@ -57,7 +60,7 @@ data "slidive_bundle" "deck" {
 | `tilt` | Unchanged; applies to diagram slides. |
 
 Mixing two kinds of slide in one list is no problem for Terraform. Every `spec` is a
-string holding a typed envelope (`encode`/`decode`, `model.go` 130-153), so `slides` is a
+string holding a typed envelope (`encode`/`decode`, `model.go` 131-154), so `slides` is a
 plain list of strings and the provider reads the kind from the envelope. Tried with
 Terraform 1.15.8. `concat` and conditional lists work as they do for `components`.
 
@@ -65,7 +68,7 @@ Terraform 1.15.8. `concat` and conditional lists work as they do for `components
 
 | Attribute | |
 |---|---|
-| `id` | Required, same pattern as other ids (`slugRe`, `model.go` 104). |
+| `id` | Required, same pattern as other ids (`slugRe`, `model.go` 105). |
 | `title` | Required, not blank. |
 | `body` | Optional, the Markdown subset of the description panel. |
 | `sources` | Optional, as elsewhere. |
@@ -80,21 +83,45 @@ A diagram slide needs no wrapper: its id and title are the layout's.
 - An item that is neither a layout nor a text: an error at that list index, naming what
   was passed.
 - Two slides with the same id: an error with both positions.
-- Every diagram slide passes the checks a root passes today (`walk`, `bundle.go` 65-80).
+- Every diagram slide passes the checks a root passes today (`walk`, `bundle.go` 69-84).
+  `walk` starts at depth 0 for each slide, so the nesting limit of 32 (`maxDepth`,
+  `bundle.go` 13) is per slide, not for the deck.
+- Two different layouts with one id anywhere in the deck are an error; see [Ids](#ids).
 - Links resolve; see [Links](#links).
 - Decks only: two styles with the same `name` and different `css` are an error. The
-  viewer makes one CSS class per name (`injectStyles`, `viewer.js` 145-160), so today the
+  viewer makes one CSS class per name (`injectStyles`, `viewer.js` 147-162), so today the
   last one silently wins, and a deck joins layouts from separate modules. A root site
-  keeps building as it does now.
+  keeps building as it does now. #33 is to settle the same clash for every site; if it is
+  done first, its rule applies and this check is dropped.
+
+Open question: a limit on the number of slides. None is proposed. Every slide's whole tree
+is in `spec.js`, and the slide tree and the search index are built for all slides at
+start-up, so the cost grows with the deck; it has not been measured.
 
 ## Ids
 
 - **Slide ids** are unique in the deck.
 - **Block and group ids** stay unique within one layout only. The address carries the
   slide and the path, so `web` on two slides is not a conflict.
-- **Layout ids** may repeat across slides. The same layout can be a slide of its own and
-  the `detail` of a block on another slide, without a second copy in HCL. The spec does
-  hold it twice, as it already does for a layout used by two blocks.
+- **Layout ids** name one layout in the whole deck. The same id on two slides, at any
+  depth, must be the same layout.
+
+The last rule is the one a site has today, run over more roots. `collectSlides`
+(`bundle.go` 92-128) walks the whole site and refuses a second, different layout with an id
+already used, whether or not a link names it. "The same" means equal content, nested
+layouts included (`sameJSON`, `bundle.go` 173-177): one layout may be the detail of several
+blocks, and two separately written layouts with equal content count as one
+(`TestLayoutIDsUnique`, `bundle_test.go` 115-186). For a deck the check visits every slide
+with one shared table of ids.
+
+- The same layout can be a slide of its own and the `detail` of a block on another slide,
+  without a second copy in HCL. The spec does hold it twice, as it already does for a
+  layout used by two blocks.
+- The error must name the slide. Today it says "the root layout" or "the detail of
+  component … in layout …" (`bundle.go` 118, 124), which does not tell two slides apart.
+- The cost: slides from separate modules that both call a layout `network` do not build
+  together until one is renamed. The per-slide search index below could live with such a
+  pair; a link from a third slide could not, because it names a layout by id alone.
 
 ## Spec
 
@@ -137,7 +164,7 @@ stale cache. Today's viewer never reads `version`: a spec marked 99 is drawn as 
 ## Compatibility of root sites
 
 Whole-site byte identity cannot survive any change to the viewer: `BuildSite` copies
-`viewer.js` and `viewer.css` from the binary into every site (`bundle.go` 54-60). What
+`viewer.js` and `viewer.css` from the binary into every site (`bundle.go` 58-64). What
 the baseline of choice 1 promises instead:
 
 | File | Same as the previous release? |
@@ -166,7 +193,7 @@ registered.
 How a deck reads an address:
 
 1. `~id` names a slide: open it, then follow the path as today. `resolve`
-   (`viewer.js` 1435-1444) stops at the first unknown block and `canonical` (1448-1451)
+   (`viewer.js` 1437-1446) stops at the first unknown block and `canonical` (1450-1453)
    shortens the address.
 2. No `~`, but a path or zones (a link from before the site was a deck): open the first
    diagram slide on which all of the path and all of the zones exist.
@@ -190,21 +217,24 @@ Rule 2 was tried for paths, not for an address with zones only.
 ### How it fits the viewer
 
 The least invasive way found is to make `~id` the first element of the id path. `idsOf`
-(1422) returns `['~platform', 'orders-api']` in a deck and `['orders-api']` in a root
+(1424) returns `['~platform', 'orders-api']` in a deck and `['orders-api']` in a root
 site. Everything keyed by that path then separates slides by itself: `openMem`, `openFor`,
 `markTree`, `goLink`, `spotNow`, the folding keys.
 
-Three places need care:
+Four places need care:
 
-- `sync` (1463) and `goTo` (946) compare `comp` to find the common level. The top frame's
+- `sync` (1465) and `goTo` (948) compare `comp` to find the common level. The top frame's
   `comp` is `null` on every slide, so two slides look equal there. The slide must be
-  compared first; if it differs, replace the picture (`jump`, 1153) instead of calling
+  compared first; if it differs, replace the picture (`jump`, 1155) instead of calling
   `zoomOut`.
 - `SPEC.root` is read by `buildTree`, `TREE_KEY`, `SLIDES`, `INDEX`, `resolve`,
   `renderHud` and the start-up code. Each needs the list of slides.
 - "Next" must count from the address, not from `stack`. While an animation runs, `sync`
   only notes that something is pending, so two quick presses counted from `stack` would
   move one slide.
+- `goTo` (946-962) writes the address only after its fade, so a second press during the
+  fade would still read the old one. Paging must set the address first and let the fade
+  run as part of `sync`.
 
 The prototype did this in about 40 changed lines, without the controls or styling.
 
@@ -225,10 +255,10 @@ What the keys do today:
 | Search box | everything; it stops the event |
 | Pointer menu | the arrows and `Esc`; it stops everything else |
 
-(`viewer.js` 460-465, 1033-1054, 1828-1843, 2024-2034, 2040-2091.)
+(`viewer.js` 462-467, 1035-1056, 1830-1845, 2027-2037, 2043-2094.)
 
 So on an unzoomed slide `→` and `←` are free outside the tree, and `PageDown` and
-`PageUp` are free everywhere. Tried: none of them does anything today.
+`PageUp` are free everywhere. Tried: on an unzoomed slide none of them does anything today.
 
 | Key | Deck action | Where |
 |---|---|---|
@@ -239,6 +269,12 @@ So on an unzoomed slide `→` and `←` are free outside the tree, and `PageDown
   whatever has focus, the tree and the panel included. Both can still be scrolled with
   the wheel, and the panel with `↑`/`↓`.
 - When zoomed, the arrows keep panning. `0` returns to 100 %.
+- Expanding one block in place usually leaves the slide zoomed: the camera frames the new
+  zone (`morph`, 1346-1357). The review of #30 measured 254 % for `orders-api` on the shop
+  example. From then on `→` pans and does not page until `0` is pressed or the block is
+  closed again. "Expand all" over several blocks, and a page loaded with zones in its
+  address, show the slide at 100 %, so there `→` still pages. Open question, part of
+  choice 6: whether a presenter can live with that difference.
 - With `Ctrl`, `⌘` or `Alt` held the keys are left to the browser (`Alt`+`←` is Back).
 - `Space` stays out: on a focused card it opens the block, so it would sometimes page and
   sometimes drill. `Home` and `End` stay out too; the tree has them.
@@ -253,6 +289,13 @@ A pill at the bottom centre: `‹  2 / 5  ›`.
 - Zoom sits bottom right and changes width when "Expand all" hides; the caption sits
   bottom left and may be 560 px wide. So the pill is centred, and in a deck the caption is
   limited to what is left of it.
+- With the slide tree open, the drawing and the caption move right of it on windows wider
+  than 900 px (`reserveTree`, 927-930; `viewer.css` 749-751), so the pill is centred on the
+  drawing, not on the window. Open question for #16: at 900 px and below the tree lies over
+  the drawing, and the pill must not end up under it.
+- At 640 px and below the caption takes the whole bottom row and zoom moves to the top
+  (`viewer.css` 655-661), so the pill cannot share that row. Where it goes is open, for
+  #16; the README says the viewer is not optimised for mobile screens, so usable is enough.
 - The hint line gains `PgDn next` in a deck.
 
 ### Depth, Back and Esc
@@ -265,19 +308,20 @@ A pill at the bottom centre: `‹  2 / 5  ›`.
 - `Esc` keeps its order: close the pointer menu, the panel, the tree; then go up. On a
   slide's top level it does nothing. It never moves to another slide, also not after a
   link brought the reader there; Back does that.
-- The change of slide is the short fade that far jumps use today (`goTo`, 950-958), and a
-  plain cut under `prefers-reduced-motion`. No flight: the camera move means "deeper".
+- The change of slide is the short fade that far jumps use today (`goTo`, 952-960), after
+  the address is set, and a plain cut under `prefers-reduced-motion`. No flight: the
+  camera move means "deeper".
 
 ## The rest of the viewer
 
 | Part | Today | In a deck |
 |---|---|---|
-| Slide tree | One tree from `SPEC.root` (`buildTree`, 832) | The slides in order, numbered, each with its tree. A text slide is a leaf without a block count. "Collapse all" leaves the list of slides. |
-| Folding memory | `slidive.tree.folded:` + root title (822) | `slidive.deck.folded:` + deck title, so a deck and a root site with one title do not overwrite each other. |
-| Breadcrumbs | Root title, then block titles (`renderHud`, 1489) | The slide's number and title, then block titles. The first crumb goes to the slide's top level. |
+| Slide tree | One tree from `SPEC.root` (`buildTree`, 834) | The slides in order, numbered, each with its tree. A text slide is a leaf without a block count. "Collapse all" leaves the list of slides. |
+| Folding memory | `slidive.tree.folded:` + root title (824) | `slidive.deck.folded:` + deck title, so a deck and a root site with one title do not overwrite each other. Two decks with one title still would: #43 reports this for root sites, and the deck key follows whatever it decides. |
+| Breadcrumbs | Root title, then block titles (`renderHud`, 1491) | The slide's number and title, then block titles. The first crumb goes to the slide's top level. |
 | Page title | Level and site title | Slide or level title, then deck title. |
-| Search | Each layout id once, from the root down (`INDEX`, 1687) | Each layout id once **per slide**. The place shown with a hit starts with the slide's number and title. Text slides are entries too, matched by title and body; a pick opens the slide. |
-| Minimap | A copy of the current picture when zoomed (`ensureCopy`, 736) | No change. |
+| Search | Each layout id once, from the root down (`INDEX`, 1689) | Each layout id once **per slide**. The place shown with a hit starts with the slide's number and title. Text slides are entries too, matched by title and body; a pick opens the slide. |
+| Minimap | A copy of the current picture when zoomed (`ensureCopy`, 738) | No change. |
 | Legend, `E`, `T`, `L`, `P` | Per level; `T` for all levels | No change on diagram slides. |
 
 Indexing per slide matters: by layout id alone, a level used on two slides would be found
@@ -286,18 +330,21 @@ only on the first.
 ## Links
 
 `link` keeps its form, `{ layout, component }`, and may point into any slide of the deck.
-Resolution order, the same in the provider and in the viewer:
+An id names one layout in the whole deck ([Ids](#ids)), so which layout is meant is never in
+doubt. That layout may be drawn in several places, and the order below picks the one to
+open. It is the same in the provider and in the viewer:
 
-1. **The slide the block is on**, exactly as in a root site today. If two different
-   layouts there have the id, it is an error, as today.
-2. **The other slides**, if the block's own slide has no such layout. A layout that is
-   itself a slide comes first, then the shallowest place, then deck order. If two
-   different layouts have the id, it is an error that lists their slides.
-3. **Nowhere**: an error listing the layouts of the deck.
+1. **The slide the block is on**, if the layout is there: the shallowest place, as in a
+   root site today (`SLIDES`, 968-979).
+2. **The other slides**, if it is not. A layout that is itself a slide comes first, then
+   the shallowest place, then deck order.
+3. **Nowhere**: an error listing the layouts of the deck, as `checkLinks` (`bundle.go`
+   132-171) does for a site.
 
-Own slide first means that adding a slide cannot redirect or break a link inside another
-one. The cost: `linkOf` (982) must be told which slide the block is on. Its callers,
-`buildSlot` and `openPanel`, already have the path.
+Own slide first means that adding a slide cannot redirect a link inside another one. (It
+can still fail the plan, if it brings a different layout under an id already used.) The
+cost: `linkOf` (984) must be told which slide the block is on. Its callers, `buildSlot`
+(406) and `openPanel` (1590), already have the path.
 
 - A tab to another slide shows that slide's number before the name: `2 · Orders API`.
 - A text slide cannot be a target. `link.layout` names a layout, and a lead-in slide has
@@ -310,14 +357,19 @@ least 630 px high, taller if the text needs it. Fitting, zoom, panning, the mini
 the pointer then work without a second code path, and too much text visibly shrinks, as
 on any slide.
 
-- It needs its own small tree object (size, no blocks). `geom` (180) cannot take a layout
+- It needs its own small tree object (size, no blocks). `geom` (182) cannot take a layout
   without blocks.
 - The sheet shows the title, the body and, if there are sources, the "Slide sources"
   button. The caption, the legend and "Expand all" are hidden. `T` does not tilt it.
 - Colours come from the theme's tokens only.
-- The body goes through `md` (127-141): paragraphs, `- ` lists, `code`, bold. Input is
+- Open question for #20: the font sizes and the line length on the sheet. #20 asks for
+  large type and a bounded line length, and a line across all 1120 px would be too long.
+  Both are set in the sheet's own pixels and shrink with it: at a window 390 px wide the
+  sheet is drawn at about a third of its size.
+- The body goes through `md` (129-143): paragraphs, `- ` lists, `code`, bold. Input is
   escaped first, so anything else appears as typed. Two limits to state in the docs: a
   list needs a blank line before it, and links are not made clickable (use `sources`).
+  #35 is to remove the first one; if it is done before #20, state only the second.
 
 ## Scenes
 
@@ -506,19 +558,28 @@ Addresses: `#/~intro`, `#/~platform`, `#/~platform/orders-api`, `#/~platform!ord
   the shop example are byte-identical to the previous release's; `viewer.js` and
   `viewer.css` differ." (Choice 1.)
 - **Scope, provider.** Name it: `slides` on `slidive_bundle`, `root` optional, exactly one
-  of them; spec version 2; the checks above, the style-name one included. Only layouts are
-  accepted until #20.
+  of them; spec version 2; the checks above, with the layout-id one over the whole deck and
+  the style-name one unless #33 is done. Only layouts are accepted until #20.
 - **Scope, viewer.** The slide tree, `SLIDES`, search and `injectStyles` are built from
   `SPEC.root` at start-up, so a deck does not start until they take a list. That minimum
   belongs here; #19 keeps numbering, per-slide search and links across slides.
-- **Links.** Here a link must resolve within its own slide. Links across slides are #19.
+- **Links.** Here a link must resolve within its own slide, so `checkLinks` runs per slide
+  while the layout-id check runs over the deck. Links across slides are #19.
 - **Depth.** Add: zones are closed as well, while the browser's Back restores depth and
   zones.
 - **Acceptance.** Add: two quick presses of `PageDown` move two slides; `→` pans when
   zoomed; an address without `~` opens the matching slide.
-- **`make examples`** applies only `examples/provider` and `examples/data-sources`, so the
-  deck example goes there. The repository has no browser tests yet: this ticket adds the
-  harness unless an earlier one has.
+- **Pager.** Add: its place at 640 px and below, and with the slide tree open, is decided
+  here ([On screen](#on-screen)).
+- **`make examples`** applies `examples/provider`, `examples/data-sources`,
+  `examples/floodwatch` and `examples/playcount` (`Makefile` 36-46), not `examples/shop`. A
+  small deck of this ticket's own goes into `examples/data-sources`, or into a directory
+  that is added to that list. The shop's deck is #23.
+- **Browser tests.** A headless harness exists: `tools/demo-recording` drives the built shop
+  site with a pinned `playwright-core`, and the "Demo recording script" job runs it through
+  `make recording-check` (`test.yml` 106-128). It plays one fixed storyboard with the clock
+  stopped and has no test cases. Baseline: #16 reuses its pinned browser and its installation
+  (`make recording-tools`) and adds the paging tests beside the storyboard, not inside it.
 
 ### #19 tree, search, minimap, links
 
@@ -527,7 +588,8 @@ Addresses: `#/~intro`, `#/~platform`, `#/~platform/orders-api`, `#/~platform!ord
 - **Links.** Add the resolution order, own slide first, and that text slides are not
   targets. "The stand-in tab names that slide" becomes: the slide's number, then the name
   shown today. Check it with #29 (long names on the tab).
-- **Folding.** Name the new key, `slidive.deck.folded:` + deck title.
+- **Folding.** Name the new key, `slidive.deck.folded:` + deck title, or what #43 puts in
+  place of the title if it is done first.
 - **Breadcrumbs.** "The slide's place in the deck" is its number and title in the first
   crumb.
 
@@ -535,7 +597,10 @@ Addresses: `#/~intro`, `#/~platform`, `#/~platform/orders-api`, `#/~platform!ord
 
 - **Name it.** `slidive_text` with `id`, `title`, `body`, `sources`, `spec`.
 - **Layout.** Replace "laid out for a projector" with the sheet above: 1120 px wide,
-  fitted like a diagram, caption and legend hidden, never tilted.
+  fitted like a diagram, caption and legend hidden, never tilted. Keep "large type, bounded
+  line length" as the requirement; the numbers are chosen and stated in that PR.
+- **Markdown.** Add #35 as related: both use `md`, and it changes what the docs must say
+  about lists.
 - **Themes.** "Reads in all three themes" needs #14 and #17, which are not among its
   dependencies. Add them, or ask for the themes that exist when it is merged.
 - **Search and the tree.** If #19 is merged first, #20 adds the search entry and the leaf
@@ -552,11 +617,30 @@ Addresses: `#/~intro`, `#/~platform`, `#/~platform/orders-api`, `#/~platform!ord
 - **Where the example lives.** A deck that leads to the shop's tree should be a second
   `slidive_bundle` in `examples/shop/main.tf`, written to its own directory. A separate
   example would have to copy about 500 lines of HCL.
-- **CI.** "`make examples` and CI apply the deck" is not true of `examples/shop` today:
-  neither applies it. Add that step here or in an earlier ticket.
-- **Demo bundle.** #15's manifest lists one entry per example. The shop then has two built
-  sites, so an entry must be per site. The "entry slide" of a deck is an address such as
-  `~platform`.
+- **CI.** "`make examples` and CI apply the deck": CI does as soon as the deck is in
+  `examples/shop/main.tf`. It applies that example through `make demo-bundle` (`test.yml`
+  100, for each Terraform version) and `make recording-check` (`test.yml` 128). `make
+  examples` does not (`Makefile` 36-46): add the shop to its list, or reduce the acceptance
+  line to CI. All of them look only at `site/`, so a check of the deck's own output has to
+  be added.
+- **Demo bundle.** #15 is done, and `.github/scripts/demo-bundle.sh` cannot pack a deck.
+  This ticket changes the script and the manifest:
+  - It makes one entry per example directory and copies only that directory's `site/`
+    (lines 76-100). The shop then has two built sites, so an entry must be per site.
+    Unchanged, it would leave the deck out without a word.
+  - It reads `.root.id` and `.root.description` from `spec.json` (lines 102-106). A deck has
+    no `root`, so once the script is pointed at one the filter fails and no bundle is built.
+    That would stop the release too: its "Publish" job needs the "Demo bundle" job
+    (`release.yml` 118).
+  - `entry` is the id of the slide that opens first (README, "The demo bundle"). For a deck
+    that is the first slide's id, `.slides[0].id`, without `~`. An empty address opens it.
+  - `description` must be one line of text, and a deck has none: `slidive_bundle` has no such
+    attribute, and the body of a lead-in slide is Markdown of several lines. Baseline: the
+    script holds one line for the deck, written next to its entry in the list of examples.
+    Open question: whether `slidive_bundle` should get a `description` instead.
+- **Touches.** Add `.github/scripts/demo-bundle.sh`, `README.md` (its section on the bundle)
+  and, for the points above, `Makefile` and `.gitignore` (the second output directory).
+  `.goreleaser.yml` needs no change: it attaches the archive by name (lines 65-66).
 - **Guide.** Its list of controls should cover the arrows when zoomed, and Back compared
   with "previous".
 - **Scenes** are not mentioned if #21 is closed.
