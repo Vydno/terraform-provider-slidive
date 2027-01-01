@@ -28,7 +28,7 @@ func (p *slidiveProvider) Schema(_ context.Context, _ provider.SchemaRequest, re
 		Attributes: map[string]schema.Attribute{
 			"catalog": schema.StringAttribute{
 				Optional: true,
-				Description: "Extra catalog entries as a JSON array, e.g. file(\"catalog.json\") or jsonencode([...]). " +
+				Description: "Extra catalog entries as a JSON array, e.g. file(\"catalog.json\") or jsonencode([...]). An unknown field or a key that can never match is an error. " +
 					"Entry: {match = [\"type:<resource type>\" | \"aws:...\" | \"azure:...\" | \"gcp:...\"], cloud, service, kind, group_kind}. " +
 					"Each field comes from the first of these that gives it: the attribute of the block or group; the entry for its type; " +
 					"the entry for its ref, most specific key first; an entry whose key ends in * (type, then ref); the ref itself. " +

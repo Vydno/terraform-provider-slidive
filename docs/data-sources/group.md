@@ -43,7 +43,7 @@ data "slidive_group" "vpc" {
 - `meta` (Map of String) Key/value facts; merged over facts parsed from ref.
 - `ref` (String) Identifier of the real resource: AWS ARN or EC2 id, Azure resource ID, GCP id/self_link (e.g. aws_db_instance.x.arn, azurerm_subnet.x.id). Used to derive kind/cloud/service/title and meta (region, account, ...).
 - `service` (String) Display label of the concrete service ("RDS", "VNet"). Derived when omitted.
-- `sources` (Attributes List) Where the facts shown for this element can be checked, most trustworthy first; for whoever updates the diagram later (a person or an agent). (see [below for nested schema](#nestedatt--sources))
+- `sources` (Attributes List) Where the facts shown for this element can be checked, most trustworthy first; for whoever updates the diagram later (a person or an agent). A source can be written out or passed as a whole object, e.g. sources = [each.value.source]. (see [below for nested schema](#nestedatt--sources))
 - `style` (String) slidive_style.spec applied to the frame.
 - `title` (String) Defaults to the resource name parsed from ref, else the id.
 - `type` (String) Terraform resource type (e.g. "cloudflare_zone", "kubernetes_deployment_v1") or any custom type from your catalog. Needed where ids are opaque (Cloudflare, Kubernetes). Its catalog entry takes precedence over ref for kind, cloud and service; title and meta still come from ref.

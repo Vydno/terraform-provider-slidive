@@ -1,0 +1,22 @@
+/* Deprecated: being switched off. One style for a card, a group frame and an
+   arrow: each of them reads only the properties that apply to it.
+
+   Without the colour it is still a dashed, hatched box or a thin line. The dash
+   pattern of an arrow is left alone, because it says what kind of arrow it is.
+
+   The red carries the meaning, so it is fixed. Everything else is mixed from
+   the viewer's own properties and follows its theme. */
+
+/* what the viewer colours a card, a frame and an arrow with */
+--accent: color-mix(in srgb, #e5484d 78%, var(--ink));
+--gc: color-mix(in srgb, #e5484d 78%, var(--ink));
+--rc: color-mix(in srgb, #e5484d 78%, var(--ink));
+
+/* cards and frames */
+border: 2.5px dashed var(--accent);
+background:
+  repeating-linear-gradient(-45deg, color-mix(in srgb, #e5484d 13%, transparent) 0 5px, transparent 5px 15px),
+  color-mix(in srgb, var(--bg-mid) 92%, transparent);
+
+/* arrows */
+stroke-width: 1.4;

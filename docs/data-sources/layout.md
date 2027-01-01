@@ -36,7 +36,7 @@ data "slidive_layout" "orders_api" {
 
 ### Required
 
-- `id` (String) Slide id: lowercase letters, digits and dashes. Used in viewer URLs and as the target of slidive_component.link.
+- `id` (String) Slide id: lowercase letters, digits, '-' and '_'. The target of slidive_component.link. Unique within a diagram: slidive_bundle refuses two different layouts with one id; the same layout can be the detail of several components.
 - `title` (String) Slide title, shown in the breadcrumbs and the slide tree.
 
 ### Optional
@@ -45,7 +45,7 @@ data "slidive_layout" "orders_api" {
 - `description` (String) Short markdown shown under the slide title.
 - `groups` (List of String) Top-level slidive_group.spec list; nested groups come in through their parents.
 - `relations` (List of String) List of slidive_relation.spec; endpoints may be anywhere in the layout, groups included.
-- `sources` (Attributes List) Where the facts shown for this element can be checked, most trustworthy first; for whoever updates the diagram later (a person or an agent). (see [below for nested schema](#nestedatt--sources))
+- `sources` (Attributes List) Where the facts shown for this element can be checked, most trustworthy first; for whoever updates the diagram later (a person or an agent). A source can be written out or passed as a whole object, e.g. sources = [each.value.source]. (see [below for nested schema](#nestedatt--sources))
 - `style` (String) slidive_style.spec
 - `tilt` (Number) Canvas tilt in degrees for this level: 0 = straight top-down view, up to 75. Defaults to slidive_bundle.tilt, else 0.
 

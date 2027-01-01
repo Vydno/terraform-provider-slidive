@@ -30,7 +30,11 @@ func BuildSite(title string, tilt *float64, root *Layout) (map[string]string, er
 	if err := walk(root, 0); err != nil {
 		return nil, err
 	}
-	if err := checkLinks(root); err != nil {
+	slides, err := collectSlides(root)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkLinks(slides); err != nil {
 		return nil, err
 	}
 	if title == "" {
@@ -79,45 +83,75 @@ func walk(l *Layout, depth int) error {
 	return nil
 }
 
+// slide is one distinct layout of the diagram and the first place it is used.
+type slide struct {
+	layout *Layout
+	place  string // for error messages
+}
+
+// collectSlides lists every distinct layout of the diagram, root first, and
+// refuses two different layouts with one id: links name a layout by its id,
+// and the viewer keeps its slides and search index by it, so the second one
+// could be neither linked to nor searched. Specs carry no Terraform address, so
+// layouts are the same when their whole content is, nested layouts included;
+// the same layout may be the detail of any number of components.
+func collectSlides(root *Layout) ([]slide, error) {
+	var slides []slide
+	byID := map[string]slide{}
+	var visit func(l *Layout, place string) error
+	visit = func(l *Layout, place string) error {
+		if prev, ok := byID[l.ID]; ok {
+			if sameJSON(prev.layout, l) {
+				return nil // everything below it has been visited too
+			}
+			return fmt.Errorf("two different layouts use the id %q: %s, and %s; layout ids are unique within a diagram, "+
+				"so give one of them another id (only a layout with the same content can be used in several places)",
+				l.ID, prev.place, place)
+		}
+		s := slide{l, place}
+		byID[l.ID] = s
+		slides = append(slides, s)
+		for _, c := range allComponents(l) {
+			if c.Detail == nil {
+				continue
+			}
+			if err := visit(c.Detail, fmt.Sprintf("the detail of component %q in layout %q", c.ID, l.ID)); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := visit(root, "the root layout"); err != nil {
+		return nil, err
+	}
+	return slides, nil
+}
+
 // checkLinks makes sure every link lands somewhere: its layout is part of
 // this diagram, and its component, when set, is a block of that layout.
-func checkLinks(root *Layout) error {
+func checkLinks(slides []slide) error {
 	layouts := map[string]*Layout{}
-	ambiguous := map[string]bool{}
 	var links []struct {
 		from   *Component
 		layout string
 	}
-	var index func(l *Layout)
-	index = func(l *Layout) {
-		if prev, ok := layouts[l.ID]; !ok {
-			layouts[l.ID] = l
-		} else if prev != l && !sameJSON(prev, l) {
-			ambiguous[l.ID] = true
-		}
-		for _, c := range allComponents(l) {
+	for _, s := range slides {
+		layouts[s.layout.ID] = s.layout
+		for _, c := range allComponents(s.layout) {
 			if c.Link != nil {
 				links = append(links, struct {
 					from   *Component
 					layout string
-				}{c, l.ID})
-			}
-			if c.Detail != nil {
-				index(c.Detail)
+				}{c, s.layout.ID})
 			}
 		}
 	}
-	index(root)
 	for _, k := range links {
 		to := k.from.Link
 		l, ok := layouts[to.Layout]
 		if !ok {
 			return fmt.Errorf("component %q in layout %q links to layout %q, which is not part of this diagram (layouts: %s)",
 				k.from.ID, k.layout, to.Layout, strings.Join(sortedKeys(layouts), ", "))
-		}
-		if ambiguous[to.Layout] {
-			return fmt.Errorf("component %q in layout %q links to layout %q, but two different layouts use that id",
-				k.from.ID, k.layout, to.Layout)
 		}
 		if to.Component == "" {
 			continue
