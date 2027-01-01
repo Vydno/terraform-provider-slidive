@@ -8,7 +8,7 @@ BUG FIXES:
 * `sources` accepts a source passed as a whole object, e.g. `sources = [each.value.src]` in a `for_each` block; `terraform validate` no longer reports its `kind` and `ref` as missing.
 * Viewer: a layout, block or cloud named like a built-in property of JavaScript objects (`constructor`, for example) no longer breaks the diagram.
 * `slidive_bundle`: a `meta` entry with the key `__proto__` no longer disappears from the built site.
-* `slidive_component`, `slidive_group`: the `cloud` of a catalog entry, custom or built-in, now takes precedence over the cloud parsed from `ref`, in the same order as `kind` and `service`. Before, it was ignored whenever `ref` was recognised.
+* `slidive_component`, `slidive_group`: the `cloud` of a catalog entry, custom or built-in, now takes precedence over the cloud parsed from `ref`, in the same order as `kind` and `service`. Before, it was ignored whenever `ref` was recognised. **Badges can change without a custom catalog** when `type` and `ref` name different clouds: a `kubernetes_deployment_v1` whose `ref` is an EKS cluster now shows `k8s`, not `aws`. Set `cloud` to keep the old badge.
 
 ENHANCEMENTS:
 
