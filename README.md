@@ -392,6 +392,7 @@ tools/                        tfplugindocs and copywrite (a separate go.mod)
   and commit `docs/`: CI checks that it matches.
 - `make examples` runs `terraform apply` on the docs examples, `examples/floodwatch` and
   `examples/playcount` with the local build; CI does the same for Terraform 1.13–1.15.
+- `make demo-bundle` builds the demo bundle (see below) into `dist/demo/` with the local build.
 - `make lint` = `golangci-lint run` (config in `.golangci.yml`).
 - Every colour of the viewer is a CSS custom property of the `:root` block in
   `viewer/viewer.css`. The only other colours are the fixed ones of the presentation
@@ -434,6 +435,34 @@ Release `1.0.0` is made by hand only (see below).
   CI and locally: `bash .github/scripts/release_test.sh` (the bash 3.2 of macOS works too).
   To see what would happen without tagging: `GITHUB_REPOSITORY=Vydno/terraform-provider-slidive .github/scripts/release.sh tag --dry-run`
   (needs an authenticated `gh`).
+
+### The demo bundle
+
+Every release carries `slidive-demo_<version>.zip`, from which a website can serve the
+live demo without running Terraform:
+
+```
+manifest.json            version, and for each example: id, title, description, entry
+viewer/                  viewer.js, viewer.css
+examples/<id>/source/    the Terraform source of the example
+examples/<id>/site/      index.html, spec.js, spec.json
+LICENSE
+```
+
+To serve an example, put the files of `viewer/` and of `examples/<id>/site/` into one
+directory: that is the site Terraform built, byte for byte. `entry` is the id of the slide
+that opens first; `title` and `description` are those of the diagram and its first slide.
+
+The checksum is in `slidive-demo_<version>.zip.sha256`, in the format of `sha256sum`. It is
+not in the signed `SHA256SUMS`, which the Terraform Registry reads as the list of provider
+archives.
+
+`make demo-bundle` builds it with `.github/scripts/demo-bundle.sh`. In a release it is
+built in a job of its own, which can read the repository and nothing else: building it runs
+Terraform and the downloaded `hashicorp/local`, so it is kept away from the signing key and
+the token that publishes. The version and checksums of `hashicorp/local` are pinned in
+`.github/scripts/demo-bundle.lock.hcl`. To add an example, add its directory to the list in
+the script.
 
 ### Protecting `main` and the tags
 

@@ -8,7 +8,7 @@ TFRC       := $(CURDIR)/dev.tfrc
 TF         ?= terraform
 export TF_CLI_CONFIG_FILE := $(TFRC)
 
-.PHONY: build tfrc test lint generate examples init plan demo clean
+.PHONY: build tfrc test lint generate examples demo-bundle init plan demo clean
 
 # The provider is installed from a local filesystem mirror, so plain
 # `terraform init` works without publishing it to a registry.
@@ -42,6 +42,11 @@ examples: build tfrc
 	for d in provider data-sources floodwatch playcount; do \
 	  (cd $$tmp/$$d && $(TF) init -input=false >/dev/null && $(TF) validate && $(TF) apply -auto-approve -input=false && test -s site/index.html); \
 	done
+
+# The archive that a release attaches for websites, built with the local provider:
+# dist/demo/slidive-demo_$(VERSION).zip.
+demo-bundle: build
+	TF="$(TF)" .github/scripts/demo-bundle.sh $(PLUGIN_DIR)/terraform-provider-slidive_v$(VERSION) $(VERSION) dist/demo
 
 # A rebuilt binary has a new checksum, so the lock file is refreshed each time.
 init: build tfrc
