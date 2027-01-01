@@ -18,12 +18,6 @@ terraform {
   }
 }
 
-# The built-in catalog has no entry for BigQuery; catalog.json adds one, so the
-# warehouse below needs nothing but its `ref`.
-provider "slidive" {
-  catalog = file("${path.module}/catalog.json")
-}
-
 # Stand-ins for real identifiers. In a real stack you would write
 #   ref = google_pubsub_topic.readings.id / azurerm_container_app.dispatcher.id ...
 locals {
@@ -139,7 +133,8 @@ data "slidive_component" "pipeline" {
 data "slidive_component" "warehouse" {
   id          = "warehouse"
   title       = "Level history"
-  ref         = "${local.gcp}/datasets/levels" # -> the entry in catalog.json
+  ref         = "${local.gcp}/datasets/levels"
+  type        = "google_bigquery_dataset" # -> GCP, BigQuery, database
   description = "Ten years of water levels per station."
   x           = 3
   y           = 1

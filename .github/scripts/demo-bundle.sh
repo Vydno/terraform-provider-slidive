@@ -99,6 +99,11 @@ for id in "${EXAMPLES[@]}"; do
 	done
 	(($(find "$work/site" -type f | wc -l) == 5)) || die "the site of $id has a file that the bundle does not know"
 
+	# The provider only warns about a block that the catalog does not recognise,
+	# and draws it without a badge. In an example that is a mistake.
+	generic=$(jq -r '[.. | objects | select(.kind? == "generic") | .id] | join(", ")' "$example/site/spec.json")
+	[[ -z $generic ]] || die "$id draws these blocks as generic, set their type: $generic"
+
 	jq -e --arg id "$id" '
 		{id: $id, title: .title, description: .root.description, entry: .root.id}
 		| if all(.[]; type == "string" and . != "" and (contains("\n") | not)) then .
