@@ -78,6 +78,7 @@ func TestIdentityPrecedence(t *testing.T) {
 			check(t, "title", got.Title, "orders") // no catalog entry has a title
 			group := identityOf(t, catalogFrom(i), ref, tfType, identity{}, true)
 			check(t, "group kind", group.Kind, "group kind of "+s.name)
+			check(t, "group cloud", group.Cloud, "cloud of "+s.name)
 		})
 	}
 	t.Run("ref itself", func(t *testing.T) { // it tells the cloud and the title only
