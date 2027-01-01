@@ -148,9 +148,9 @@ func identityAttrs(isGroup bool) map[string]schema.Attribute {
 		"ref": schema.StringAttribute{Optional: true, Description: "Identifier of the real resource: AWS ARN or EC2 id, Azure resource ID, " +
 			"GCP id/self_link (e.g. aws_db_instance.x.arn, azurerm_subnet.x.id). Used to derive kind/cloud/service/title and meta (region, account, ...)."},
 		"type": schema.StringAttribute{Optional: true, Description: "Terraform resource type (e.g. \"cloudflare_zone\", \"kubernetes_deployment_v1\") or " +
-			"any custom type from your catalog. Needed where ids are opaque (Cloudflare, Kubernetes); takes precedence over ref."},
+			"any custom type from your catalog. Needed where ids are opaque (Cloudflare, Kubernetes). Each of kind, cloud and service that its catalog entry gives takes precedence over ref, unless the entry matches the type only by a key that ends in *: then an exact entry for ref goes first. Title and meta still come from ref."},
 		"kind":    schema.StringAttribute{Optional: true, Computed: true, Description: kindDoc + ": " + strings.Join(kinds, " | ") + ". Derived from the catalog when omitted."},
-		"cloud":   schema.StringAttribute{Optional: true, Computed: true, Description: "aws | azure | gcp | cloudflare | k8s | any custom value. Derived when omitted."},
+		"cloud":   schema.StringAttribute{Optional: true, Computed: true, Description: "aws | azure | gcp | cloudflare | k8s | any custom value. Derived from the catalog when omitted, else from ref."},
 		"service": schema.StringAttribute{Optional: true, Computed: true, Description: "Display label of the concrete service (\"RDS\", \"VNet\"). Derived when omitted."},
 		"title":   schema.StringAttribute{Optional: true, Computed: true, Description: "Defaults to the resource name parsed from ref, else the id."},
 	}
