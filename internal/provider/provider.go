@@ -33,7 +33,9 @@ func (p *slidiveProvider) Schema(_ context.Context, _ provider.SchemaRequest, re
 					"a block that sets kind, cloud and service itself does not need it. " +
 					"An unknown field or a key that can never match is an error. " +
 					"Entry: {match = [\"type:<resource type>\" | \"aws:...\" | \"azure:...\" | \"gcp:...\"], cloud, service, kind, group_kind}. " +
-					"Custom entries take precedence over the built-in catalog and may override single fields (e.g. only the label).",
+					"Each field comes from the first of these that gives it: the attribute of the block or group; the entry for its type; " +
+					"the entry for its ref, most specific key first; an entry whose key ends in * (type, then ref); the ref itself. " +
+					"For the same key a custom entry takes precedence over the built-in one and may override single fields (e.g. only the label or the cloud).",
 			},
 		},
 	}
