@@ -119,7 +119,8 @@ data "slidive_component" "readings" {
 data "slidive_component" "pipeline" {
   id          = "pipeline"
   title       = "Reading pipeline"
-  ref         = "${local.gcp_region}/clusters/streams" # -> GCP, GKE
+  ref         = "${local.gcp_region}/clusters/streams"
+  type        = "google_container_cluster" # -> GCP, GKE; other services have ids like this one
   description = "Rejects bad readings, averages the rest."
   detail      = data.slidive_layout.pipeline.spec
   x           = 3
@@ -147,7 +148,8 @@ data "slidive_component" "warehouse" {
 data "slidive_component" "forecast" {
   id          = "forecast"
   title       = "Flood forecast"
-  ref         = "${local.gcp_region}/services/forecast-api" # -> GCP, Cloud Run
+  ref         = "${local.gcp_region}/services/forecast-api"
+  type        = "google_cloud_run_v2_service" # -> GCP, Cloud Run; the id alone does not say so
   description = "Predicts levels for the next 48 hours."
   detail      = data.slidive_layout.forecast.spec
   x           = 2
