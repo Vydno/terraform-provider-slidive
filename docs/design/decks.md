@@ -572,7 +572,7 @@ Addresses: `#/~intro`, `#/~platform`, `#/~platform/orders-api`, `#/~platform!ord
 - **Pager.** Add: its place at 640 px and below, and with the slide tree open, is decided
   here ([On screen](#on-screen)).
 - **`make examples`** applies `examples/provider`, `examples/data-sources`,
-  `examples/floodwatch` and `examples/playcount` (`Makefile` 36-46), not `examples/shop`. A
+  `examples/floodwatch` and `examples/playcount` (`Makefile` 34-44), not `examples/shop`. A
   small deck of this ticket's own goes into `examples/data-sources`, or into a directory
   that is added to that list. The shop's deck is #23.
 - **Browser tests.** A headless harness exists: `tools/demo-recording` drives the built shop
@@ -620,7 +620,7 @@ Addresses: `#/~intro`, `#/~platform`, `#/~platform/orders-api`, `#/~platform!ord
 - **CI.** "`make examples` and CI apply the deck": CI does as soon as the deck is in
   `examples/shop/main.tf`. It applies that example through `make demo-bundle` (`test.yml`
   100, for each Terraform version) and `make recording-check` (`test.yml` 128). `make
-  examples` does not (`Makefile` 36-46): add the shop to its list, or reduce the acceptance
+  examples` does not (`Makefile` 34-44): add the shop to its list, or reduce the acceptance
   line to CI. All of them look only at `site/`, so a check of the deck's own output has to
   be added.
 - **Demo bundle.** #15 is done, and `.github/scripts/demo-bundle.sh` cannot pack a deck.
