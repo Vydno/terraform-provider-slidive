@@ -136,7 +136,7 @@ data "slidive_component" "zone" {
   and `type` are set, `type` wins.
 - **Precedence**: an explicit value, then the catalog, then `generic` plus a warning on
   `plan` that lists the keys worth adding to the catalog.
-- **The built-in catalog** (`internal/provider/catalog.json`, about 100 entries)
+- **The built-in catalog** (`internal/provider/catalog.json`, about 150 entries)
   covers AWS, Azure, GCP, Cloudflare and Kubernetes (including `helm_release`).
 
 **A custom catalog** is a JSON array of entries in the provider block:
@@ -462,7 +462,8 @@ built in a job of its own, which can read the repository and nothing else: build
 Terraform and the downloaded `hashicorp/local`, so it is kept away from the signing key and
 the token that publishes. The version and checksums of `hashicorp/local` are pinned in
 `.github/scripts/demo-bundle.lock.hcl`. To add an example, add its directory to the list in
-the script.
+the script. The script fails if an example draws a block as `generic`, which the provider only
+warns about.
 
 ### Protecting `main` and the tags
 
