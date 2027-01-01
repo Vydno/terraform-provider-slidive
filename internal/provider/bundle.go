@@ -42,7 +42,7 @@ func BuildSite(title string, tilt *float64, root *Layout) (map[string]string, er
 	}
 	doc := siteDoc{Version: 1, Title: title, Generator: "terraform-provider-slidive", Tilt: tilt, Root: root}
 
-	compact, err := json.Marshal(doc) // escapes <, >, & — safe inside a script
+	compact, err := json.Marshal(doc)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +52,7 @@ func BuildSite(title string, tilt *float64, root *Layout) (map[string]string, er
 	}
 
 	files := map[string]string{
-		"spec.js":   "window.SLIDIVE_SPEC = " + string(compact) + ";\n",
+		"spec.js":   specJS(compact),
 		"spec.json": string(pretty) + "\n",
 	}
 	for _, name := range []string{"index.html", "viewer.js", "viewer.css"} {
@@ -65,6 +65,26 @@ func BuildSite(title string, tilt *float64, root *Layout) (map[string]string, er
 	files["index.html"] = strings.ReplaceAll(files["index.html"], "{{TITLE}}", html.EscapeString(title))
 	return files, nil
 }
+
+// specJS wraps the output of json.Marshal in the script the viewer loads: an
+// object literal, which JSON text is. json.Marshal already writes control
+// characters, U+2028, U+2029, <, > and & as \uXXXX, so the text has no line
+// terminator and cannot close a <script> it is inlined into.
+//
+// One key needs care: in a literal "__proto__": sets the prototype instead of
+// adding a key, and meta keys are free text, so that key is written as a
+// computed one, which is an ordinary key. (JSON.parse on a string would do the
+// same for every key, but Chromium 143 returns wrong keys for some inputs.)
+func specJS(compact []byte) string {
+	return "window.SLIDIVE_SPEC = " + protoKey.Replace(string(compact)) + ";\n"
+}
+
+// A quote inside a JSON string is always preceded by a backslash, so these
+// patterns match keys only, never the content of a string.
+var protoKey = strings.NewReplacer(
+	`{"__proto__":`, `{["__proto__"]:`,
+	`,"__proto__":`, `,["__proto__"]:`,
+)
 
 func walk(l *Layout, depth int) error {
 	if depth > maxDepth {
