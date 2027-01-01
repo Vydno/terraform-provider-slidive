@@ -34,7 +34,7 @@ data "slidive_group" "vpc" {
 ### Optional
 
 - `boundary` (List of String) slidive_component.spec list drawn ON the frame (gateways, load balancers). Place each in a grid cell next to the group; the frame runs through it.
-- `cloud` (String) aws | azure | gcp | cloudflare | k8s | any custom value. Derived when omitted.
+- `cloud` (String) aws | azure | gcp | cloudflare | k8s | any custom value. Derived from the catalog when omitted, else from ref.
 - `components` (List of String) slidive_component.spec list owned by this group.
 - `description` (String) Short markdown shown in the details panel of the group.
 - `exposure` (String) public | private — e.g. for subnets; changes the frame colour.
@@ -46,7 +46,7 @@ data "slidive_group" "vpc" {
 - `sources` (Attributes List) Where the facts shown for this element can be checked, most trustworthy first; for whoever updates the diagram later (a person or an agent). A source can be written out or passed as a whole object, e.g. sources = [each.value.source]. (see [below for nested schema](#nestedatt--sources))
 - `style` (String) slidive_style.spec applied to the frame.
 - `title` (String) Defaults to the resource name parsed from ref, else the id.
-- `type` (String) Terraform resource type (e.g. "cloudflare_zone", "kubernetes_deployment_v1") or any custom type from your catalog. Needed where ids are opaque (Cloudflare, Kubernetes); takes precedence over ref.
+- `type` (String) Terraform resource type (e.g. "cloudflare_zone", "kubernetes_deployment_v1") or any custom type from your catalog. Needed where ids are opaque (Cloudflare, Kubernetes). Each of kind, cloud and service that its catalog entry gives takes precedence over ref, unless the entry matches the type only by a key that ends in *: then an exact entry for ref goes first. Title and meta still come from ref.
 
 ### Read-Only
 

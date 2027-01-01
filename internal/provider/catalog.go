@@ -67,19 +67,26 @@ type Resolved struct {
 	Keys                            []string          // lookup keys, for error messages
 }
 
-// Resolve looks up a ref and/or terraform resource type. Candidates are tried
-// most specific first (explicit type, then ref keys); every matching entry
+// Resolve looks up a ref and/or terraform resource type. Every matching entry
 // fills only the fields still empty, so a custom entry can override just the
-// label and inherit the rest from the built-in one. Wildcard entries are
-// consulted only after all exact matches.
+// label or the cloud and inherit the rest from the built-in one. The order is
+// the same for every field:
+//  1. exact keys, most specific first: the type, then the keys of the ref;
+//  2. wildcard entries, for the same keys in the same order;
+//  3. what the ref itself says (the cloud).
+//
+// For one key, custom entries come before built-in ones. Specificity goes
+// first because a ref also yields the keys of its parents: a custom entry for
+// a VNet must not relabel every subnet in it.
 func (c *Catalog) Resolve(ref, tfType string) Resolved {
 	var r Resolved
+	var refCloud string
 	if tfType != "" {
 		r.Keys = append(r.Keys, "type:"+strings.ToLower(tfType))
 	}
 	if ref != "" {
 		if p, ok := ParseRef(ref); ok {
-			r.Cloud, r.Name, r.Meta = p.Cloud, p.Name, p.Meta
+			refCloud, r.Name, r.Meta = p.Cloud, p.Name, p.Meta
 			r.Keys = append(r.Keys, p.Keys...)
 		}
 	}
@@ -102,6 +109,7 @@ func (c *Catalog) Resolve(ref, tfType string) Resolved {
 			}
 		}
 	}
+	fill(&r.Cloud, refCloud)
 	return r
 }
 

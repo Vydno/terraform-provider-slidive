@@ -2,6 +2,9 @@ package provider
 
 import (
 	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -35,6 +38,101 @@ func TestBuildSite(t *testing.T) {
 	}
 	if doc.Root.Components[0].Detail.Components[1].Kind != "database" {
 		t.Fatal("nested detail lost")
+	}
+}
+
+// hostileSite is a site whose free text is chosen to break spec.js: keys that
+// mean something to a JavaScript object, and text that could end the string
+// literal, the line or a surrounding <script>.
+func hostileSite(t *testing.T) (files map[string]string, meta map[string]string) {
+	t.Helper()
+	text := "`code` ${x} 'single' \"double\" \\ \\\\ \\' \\\" \\n \\u0041 \n\r\t\x00\x7f \u2028\u2029" +
+		" </script><!-- <script> --> ]]> & Привіт é 🚀 {\"__proto__\":1,\"__proto__\":2} [\"__proto__\"]: \\"
+	meta = map[string]string{"__proto__": "kept", "constructor": "c", "toString": "s", "hasOwnProperty": "h",
+		"": "empty", "10": "ten", "9": "nine", "a": "lower", "A": "upper", text: text}
+	// In meta other keys sort before __proto__, so it follows a comma; here it
+	// is the first key of its object and follows the opening brace.
+	first := map[string]string{"__proto__": "first", "other": "kept"}
+	inner := &Layout{ID: "inner", Title: text, Description: text,
+		Components: []Component{{ID: "deep", Title: text, Kind: "service", Description: text, Meta: meta}}}
+	root := &Layout{ID: "root", Title: text, Groups: []Group{{ID: "g", Title: text, Kind: "account", Meta: meta,
+		Components: []Component{{ID: "a", Title: "A", Kind: "service", Meta: first, Detail: inner, X: ptr(0), Y: ptr(0),
+			Style: &Style{Name: "s", CSS: text}, Sources: []Source{{Kind: "doc", Ref: text, Note: text}}}}}}}
+	files, err := BuildSite(text, nil, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files, meta
+}
+
+// Checks the text of spec.js without running it: an object literal that is
+// the JSON of the diagram, except that every key "__proto__" is computed.
+func TestSpecJSText(t *testing.T) {
+	files, meta := hostileSite(t)
+	js := files["spec.js"]
+	lit, ok := strings.CutPrefix(js, "window.SLIDIVE_SPEC = ")
+	lit, ok2 := strings.CutSuffix(lit, ";\n")
+	if !ok || !ok2 {
+		t.Fatalf("unexpected form of spec.js: %.60q", js)
+	}
+	if i := strings.IndexFunc(lit, func(r rune) bool { return r < ' ' || strings.ContainsRune("\u2028\u2029<>&", r) }); i >= 0 {
+		t.Fatalf("spec.js contains an unescaped %.10q", lit[i:])
+	}
+	// The key is in the meta of three elements, and nowhere as a plain key.
+	const computed, plain = `["__proto__"]:`, `"__proto__":`
+	if n := strings.Count(lit, computed); n != 3 {
+		t.Fatalf("%d computed __proto__ keys, want 3", n)
+	}
+	asJSON := strings.ReplaceAll(lit, computed, plain)
+	if strings.Count(asJSON, plain) != 3 {
+		t.Fatal("a __proto__ key is left as a plain key of the literal")
+	}
+
+	var fromJS, fromJSON siteDoc
+	if err := json.Unmarshal([]byte(asJSON), &fromJS); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(files["spec.json"]), &fromJSON); err != nil {
+		t.Fatal(err)
+	}
+	if !sameJSON(fromJS.Root, fromJSON.Root) || fromJS.Title != fromJSON.Title {
+		t.Fatal("spec.js and spec.json differ")
+	}
+	for k, v := range meta {
+		if got := fromJS.Root.Groups[0].Meta[k]; got != v {
+			t.Errorf("meta[%q] = %q, want %q", k, got, v)
+		}
+	}
+}
+
+// Runs spec.js as the browser does and compares the value with spec.json.
+// JSON.stringify lists own keys only, in order, so equal output means the
+// same keys (including __proto__), values and order at every depth.
+func TestSpecJSEvaluatesToSpecJSON(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed; TestSpecJSText still checks the text of spec.js")
+	}
+	files, _ := hostileSite(t)
+	dir := t.TempDir()
+	for _, f := range []string{"spec.js", "spec.json"} {
+		if err := os.WriteFile(filepath.Join(dir, f), []byte(files[f]), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := exec.Command(node, "-e", `
+		const fs = require('fs');
+		globalThis.window = {};
+		require('vm').runInThisContext(fs.readFileSync('spec.js', 'utf8'));
+		const got = JSON.stringify(window.SLIDIVE_SPEC);
+		const want = JSON.stringify(JSON.parse(fs.readFileSync('spec.json', 'utf8')));
+		if (got !== want) { console.error('spec.js:   ' + got + '\nspec.json: ' + want); process.exit(1); }
+		if (!Object.keys(window.SLIDIVE_SPEC.root.groups[0].meta).includes('__proto__')) {
+			console.error('__proto__ is not an own key'); process.exit(1);
+		}`)
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
 	}
 }
 
