@@ -103,4 +103,5 @@ block (blocks: a, b)
 ```
 
 A layout is part of the diagram when it is the `root` or is reached from it through
-`detail`. If two different layouts have the same `id`, a link to that `id` is an error too.
+`detail`. Layout `id`s are unique within a diagram: two different layouts with one `id` are an
+error, linked to or not. The same layout can still be the `detail` of several blocks.

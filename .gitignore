@@ -7,6 +7,17 @@ examples/shop/.terraform.lock.hcl
 examples/shop/terraform.tfstate*
 examples/shop/tfplan
 examples/shop/site/
+examples/floodwatch/.terraform/
+examples/floodwatch/.terraform.lock.hcl
+examples/floodwatch/terraform.tfstate*
+examples/floodwatch/tfplan
+examples/floodwatch/site/
+examples/playcount/.terraform/
+examples/playcount/.terraform.lock.hcl
+examples/playcount/terraform.tfstate*
+examples/playcount/tfplan
+examples/playcount/site/
+/tools/demo-recording/node_modules/
 # goreleaser output
 /dist/
 
