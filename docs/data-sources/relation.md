@@ -36,7 +36,7 @@ data "slidive_relation" "api_db" {
 - `bidirectional` (Boolean) Arrowheads on both ends.
 - `kind` (String) Predefined connection type: sync (request/response, default) | async (event/message) | data (database read/write) | stream (replication/streaming) | network (network path) | dependency (uses/depends on) | control (deploy/management).
 - `label` (String) Text drawn on the arrow; keep it to a few words.
-- `sources` (Attributes List) Where the facts shown for this element can be checked, most trustworthy first; for whoever updates the diagram later (a person or an agent). (see [below for nested schema](#nestedatt--sources))
+- `sources` (Attributes List) Where the facts shown for this element can be checked, most trustworthy first; for whoever updates the diagram later (a person or an agent). A source can be written out or passed as a whole object, e.g. sources = [each.value.source]. (see [below for nested schema](#nestedatt--sources))
 - `style` (String) slidive_style.spec; CSS for the SVG line, e.g. "stroke: #f43f5e;".
 
 ### Read-Only
