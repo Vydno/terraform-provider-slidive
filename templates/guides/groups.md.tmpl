@@ -1,0 +1,83 @@
+---
+page_title: "Groups"
+subcategory: ""
+description: |-
+  Draw accounts, networks and subnets as nested frames, put gateways on their edge, and place blocks on the grid.
+---
+
+# Groups
+
+A [`slidive_group`](../data-sources/group.md) is a frame around blocks: an account, a
+VPC, a subnet, a Kubernetes cluster, a trust boundary. A group owns its blocks, so a
+block belongs to at most one group, and groups nest: account, then network, then subnet.
+
+## Example
+
+Four blocks with their cells on the grid:
+
+{{ tffile "examples/guides/groups/blocks.tf" }}
+
+A VPC with two subnets, and the internet gateway on its edge:
+
+{{ tffile "examples/guides/groups/groups.tf" }}
+
+The slide lists only the outermost group and the blocks that are in no group:
+
+{{ tffile "examples/guides/groups/platform.tf" }}
+
+Clicking the label of a group opens a panel with its `description`, `meta` and members.
+
+## How a frame looks
+
+`kind` sets the look: `account`, `region`, `zone`, `network`, `subnet`, `resource_group`,
+`cluster`, `boundary` (a trust boundary), `external` (outside your perimeter) or
+`generic`. It can be derived from `ref` or `type`, as for a block; see
+[Cloud-neutral types and the catalog](types-and-catalog.md).
+
+`exposure = "public"` colours the frame green, `exposure = "private"` blue.
+
+## Placing blocks
+
+- `x` is the column and `y` the row. Both are whole numbers.
+- When a slide has groups, **every** block on it needs `x` and `y`. Automatic placement
+  works only on slides without groups.
+- You never set the size of a frame. It is computed from the cells of the group's
+  members, and the gaps between columns and rows widen with the number of nested frames.
+- The position belongs to the block. A block reused on several slides stands in the same
+  cell on each of them.
+
+## Blocks on the edge
+
+Gateways, load balancers and VPN endpoints often belong to the border of a network rather
+than its inside. List them in `boundary` instead of `components`, and give them a cell
+next to the group: the frame then passes through the centre of the block. A group needs at
+least one member or nested group; `boundary` alone is not enough.
+
+`boundary` blocks are not counted in the area of their group. The frame still stretches to
+reach them, so keep the cells between a group and its `boundary` blocks empty: the provider
+does not check them, and a block or another group placed there is drawn inside the frame.
+
+## Arrows to a group
+
+`from` and `to` of a [relation](relation-kinds.md) accept the `id` of a group, as in
+`deploy` above. The arrow then ends at the frame. An arrow between a group and a block
+inside it is not drawn.
+
+## Errors
+
+The provider checks the grid for these mistakes:
+
+| Rule | Error |
+|---|---|
+| With groups, every block has `x` and `y` | `layout "l" uses groups, so every component needs x and y; missing on: b` |
+| Two blocks do not share a cell | `components "a" and "b" are both placed at x=0, y=0 in layout "l"` |
+| Ids are unique across blocks and groups | `id "a" is used twice in layout "l" (ids are unique across components and groups of a layout)` |
+| Only members stand inside a group's area | `component "assets" (x=4, y=2) is inside the area of group "vpc" (x 3..5, y 0..2) but is not its member; move it or add it to the group` |
+| Neighbouring groups do not overlap | `groups "g" (x 0..2, y 0..2) and "h" (x 1..1, y 1..1) overlap; sibling groups need separate areas of the grid` |
+| A `boundary` block stands outside the group's inner area | `boundary component "b" (x=1, y=0) is inside group "g" (x 0..2, y 0..0); put it in a cell next to the group so the frame can run through it` |
+
+The area of a group is the rectangle that spans all its members, empty cells included.
+
+These errors appear on `terraform plan`. If the diagram uses values that are only known
+after apply, such as the ARN of a resource that does not exist yet, Terraform runs the
+checks during `apply` instead.
