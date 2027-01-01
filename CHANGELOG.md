@@ -7,6 +7,7 @@ BUG FIXES:
 * Provider `catalog`: mistakes in custom entries that were silently ignored are now errors at plan time, reported together, each with the number of its entry: an unknown field (`servise`) and a `match` key that can never apply (`cloudflare:zone`, `aws:rds:db:orders`, `type:aws_*_table`). **A catalog that applied on 0.1.0 can now fail**: remove or correct what the error names. This includes extra fields used as comments.
 * `sources` accepts a source passed as a whole object, e.g. `sources = [each.value.src]` in a `for_each` block; `terraform validate` no longer reports its `kind` and `ref` as missing.
 * Viewer: a layout, block or cloud named like a built-in property of JavaScript objects (`constructor`, for example) no longer breaks the diagram.
+* `slidive_bundle`: a `meta` entry with the key `__proto__` no longer disappears from the built site.
 * `slidive_component`, `slidive_group`: the `cloud` of a catalog entry, custom or built-in, now takes precedence over the cloud parsed from `ref`, in the same order as `kind` and `service`. Before, it was ignored whenever `ref` was recognised.
 
 ENHANCEMENTS:
