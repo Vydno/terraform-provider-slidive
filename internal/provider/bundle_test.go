@@ -210,6 +210,79 @@ func TestLinks(t *testing.T) {
 	}
 }
 
+func TestLayoutIDsUnique(t *testing.T) {
+	block := func(id string, detail *Layout) Component {
+		return Component{ID: id, Title: id, Kind: "service", Detail: detail}
+	}
+	layout := func(id string, blocks ...Component) *Layout {
+		return &Layout{ID: id, Title: id, Components: blocks}
+	}
+	alpha := func() *Layout { return layout("internals", block("alpha", nil)) }
+	beta := layout("internals", block("beta", nil))
+	grouped := layout("root", block("orders", alpha()))
+	grouped.Components[0].X, grouped.Components[0].Y = ptr(0), ptr(0)
+	igw := at("igw", 1, 0)
+	igw.Detail = beta
+	grouped.Groups = []Group{{ID: "vpc", Title: "VPC", Kind: "network",
+		Components: []Component{at("api", 2, 0)}, Boundary: []Component{igw}}}
+	shared := alpha()
+
+	cases := map[string]struct {
+		root *Layout
+		want []string // parts of the error; none: the diagram builds
+	}{
+		"different layouts": {
+			layout("root", block("orders", alpha()), block("billing", beta)),
+			[]string{`the id "internals"`, `component "orders" in layout "root"`, `component "billing" in layout "root"`}},
+		"different layouts on different levels": {
+			layout("root", block("orders", layout("deep", block("inner", alpha()))), block("billing", beta)),
+			[]string{`the id "internals"`, `component "inner" in layout "deep"`, `component "billing" in layout "root"`}},
+		"on a group boundary": {
+			grouped,
+			[]string{`the id "internals"`, `component "orders" in layout "root"`, `component "igw" in layout "root"`}},
+		"nested layout with the id of the root": {
+			layout("root", block("orders", layout("root", block("alpha", nil)))),
+			[]string{`the id "root"`, "the root layout", `component "orders" in layout "root"`}},
+		"same blocks, different layouts below": {
+			layout("root", block("orders", layout("mid", block("x", alpha()))), block("billing", layout("mid", block("x", beta)))),
+			[]string{`the id "mid"`}},
+		"one layout on two paths": {
+			layout("root", block("orders", shared), block("billing", shared)), nil},
+		"one layout on two levels": {
+			layout("root", block("orders", shared), block("billing", layout("deep", block("inner", shared)))), nil},
+		"separate layouts with equal content": {
+			layout("root", block("orders", alpha()), block("billing", alpha())), nil},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			// through the serialized form, as slidive_bundle gets it
+			spec, err := encode("layout", tc.root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var root Layout
+			if err := decode("layout", spec, &root); err != nil {
+				t.Fatal(err)
+			}
+			_, err = BuildSite("", nil, &root)
+			if len(tc.want) == 0 {
+				if err != nil {
+					t.Fatalf("must build, got %v", err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatal("two different layouts with one id must be refused")
+			}
+			for _, w := range tc.want {
+				if !strings.Contains(err.Error(), w) {
+					t.Errorf("error must contain %q, got %v", w, err)
+				}
+			}
+		})
+	}
+}
+
 func ptr(v int64) *int64 { return &v }
 
 func TestSources(t *testing.T) {

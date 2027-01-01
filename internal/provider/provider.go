@@ -28,7 +28,7 @@ func (p *slidiveProvider) Schema(_ context.Context, _ provider.SchemaRequest, re
 		Attributes: map[string]schema.Attribute{
 			"catalog": schema.StringAttribute{
 				Optional: true,
-				Description: "Extra catalog entries as a JSON array, e.g. file(\"catalog.json\") or jsonencode([...]). " +
+				Description: "Extra catalog entries as a JSON array, e.g. file(\"catalog.json\") or jsonencode([...]). An unknown field or a key that can never match is an error. " +
 					"Entry: {match = [\"type:<resource type>\" | \"aws:...\" | \"azure:...\" | \"gcp:...\"], cloud, service, kind, group_kind}. " +
 					"Custom entries take precedence over the built-in catalog and may override single fields (e.g. only the label).",
 			},

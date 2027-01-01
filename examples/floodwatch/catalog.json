@@ -1,0 +1,3 @@
+[
+  {"match": ["type:google_bigquery_dataset", "gcp:datasets"], "cloud": "gcp", "service": "BigQuery", "kind": "database"}
+]
