@@ -156,6 +156,8 @@ func TestSharedGCPIDWarns(t *testing.T) {
 	for _, ref := range []string{"projects/p/locations/l/clusters/c", "projects/p/locations/l/services/s", "projects/p/locations/l/namespaces/ns"} {
 		if id, diags := resolve(ref, ""); id.Kind != "generic" || id.Service != "" || id.Cloud != "gcp" || diags.WarningsCount() != 1 {
 			t.Errorf("%s: got %+v, %v", ref, id, diags)
+		} else if want := "Set type to a Terraform resource type that the catalog knows, or set kind, cloud and service directly"; !strings.Contains(diags[0].Detail(), want) {
+			t.Errorf("%s: the warning must say what to set, got %q", ref, diags[0].Detail())
 		}
 		if id, diags := resolve(ref, "google_container_cluster"); id.Kind != "service" || id.Service != "GKE" || len(diags) != 0 {
 			t.Errorf("%s with a type: got %+v, %v", ref, id, diags)

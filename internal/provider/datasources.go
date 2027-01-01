@@ -191,11 +191,12 @@ func resolveIdentity(h *catalogHolder, what, id string, ref, tfType, kind, cloud
 				field = "group_kind"
 			}
 			detail := fmt.Sprintf("No catalog entry gives a %s for %s %q, so it is drawn as \"generic\". "+
-				"Set kind explicitly, or add an entry to the provider's catalog matching one of: %s.",
+				"Set type to a Terraform resource type that the catalog knows, or set kind, cloud and service directly, "+
+				"or add an entry to the provider's catalog matching one of: %s.",
 				field, what, id, strings.Join(r.Keys, ", "))
 			if len(r.Keys) == 0 {
 				detail = fmt.Sprintf("ref %q of %s %q is not a recognised AWS ARN/EC2 id, Azure resource ID or GCP id. "+
-					"Set type (the terraform resource type) or kind explicitly.", refS, what, id)
+					"Set type to a Terraform resource type that the catalog knows, or set kind, cloud and service directly.", refS, what, id)
 			}
 			diags.AddWarning("Unrecognised resource in "+what+" "+id, detail)
 		}
