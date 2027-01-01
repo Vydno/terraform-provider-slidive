@@ -60,7 +60,7 @@ data "slidive_component" "db_link" {
 
 ### Optional
 
-- `cloud` (String) aws | azure | gcp | cloudflare | k8s | any custom value. Derived when omitted.
+- `cloud` (String) aws | azure | gcp | cloudflare | k8s | any custom value. Derived from the catalog when omitted, else from ref.
 - `description` (String) Short markdown (paragraphs, - lists, `code`, **bold**).
 - `detail` (String) slidive_layout.spec shown when the component is zoomed into.
 - `kind` (String) Provider-neutral role: service | function | database | cache | queue | storage | gateway | loadbalancer | cdn | dns | security | user | external | generic. Derived from the catalog when omitted.
@@ -71,7 +71,7 @@ data "slidive_component" "db_link" {
 - `sources` (Attributes List) Where the facts shown for this element can be checked, most trustworthy first; for whoever updates the diagram later (a person or an agent). A source can be written out or passed as a whole object, e.g. sources = [each.value.source]. (see [below for nested schema](#nestedatt--sources))
 - `style` (String) slidive_style.spec
 - `title` (String) Defaults to the resource name parsed from ref, else the id.
-- `type` (String) Terraform resource type (e.g. "cloudflare_zone", "kubernetes_deployment_v1") or any custom type from your catalog. Needed where ids are opaque (Cloudflare, Kubernetes); takes precedence over ref.
+- `type` (String) Terraform resource type (e.g. "cloudflare_zone", "kubernetes_deployment_v1") or any custom type from your catalog. Needed where ids are opaque (Cloudflare, Kubernetes). Each of kind, cloud and service that its catalog entry gives takes precedence over ref, unless the entry matches the type only by a key that ends in *: then an exact entry for ref goes first. Title and meta still come from ref.
 - `x` (Number) Grid column. Required when the layout has groups. Without groups, blocks with both x and y keep their cell, a block with only one of them takes the first free cell of that column or row, and the rest fill the free cells row by row in the order of slidive_layout.components, in a grid from x = 0, y = 0 with as many columns as the square root of the number of blocks, rounded up.
 - `y` (Number) Grid row. Required and auto-placed like x.
 

@@ -219,6 +219,21 @@ func TestResolveDataServices(t *testing.T) {
 			t.Errorf("%s %s: got %+v", tc.ref, tc.typ, r)
 		}
 	}
+	// Dataset ids with a location are shared by Healthcare and Vertex AI, so none
+	// is guessed from the id alone. The same holds for instances (Spanner,
+	// Bigtable, Cloud SQL) and jobs (Dataflow, Cloud Run), and a Glue ARN of
+	// another type is not a job, a crawler or a database. TestResolveBareGCPID has
+	// the GCP ids that a single service uses.
+	for _, ref := range []string{
+		"projects/p/locations/l/datasets/d",
+		"projects/p/instances/i",
+		"projects/p/locations/l/jobs/j",
+		aws("glue", "workflow/nightly"),
+	} {
+		if r := cat.Resolve(ref, ""); r.Matched {
+			t.Errorf("%s: must not be guessed, got %+v", ref, r)
+		}
+	}
 }
 
 func TestCustomCatalog(t *testing.T) {
