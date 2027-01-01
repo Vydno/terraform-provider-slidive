@@ -30,13 +30,10 @@
   document.documentElement.style.setProperty('--dur', DUR + 'ms');
 
   // Provider-neutral component kinds; the concrete service ("RDS", "Azure SQL") comes from the spec.
-  var KIND_COLOR = {
-    service: '#60a5fa', function: '#fb923c', database: '#34d399', cache: '#f87171', queue: '#fbbf24',
-    storage: '#a78bfa', gateway: '#2dd4bf', loadbalancer: '#818cf8', cdn: '#22d3ee', dns: '#a3e635',
-    security: '#f43f5e', user: '#f472b6', external: '#94a3b8', generic: '#38bdf8'
-  };
-  var CLOUD = { aws: 'AWS', azure: 'Azure', gcp: 'GCP', cloudflare: 'Cloudflare', k8s: 'K8s' };
-  var ICON = {
+  // Its colour is the theme token --kind-<kind> in viewer.css.
+  function kindColor(kind) { return 'var(--kind-' + safe(kind) + ', var(--kind-generic))'; }
+  var CLOUD = dict({ aws: 'AWS', azure: 'Azure', gcp: 'GCP', cloudflare: 'Cloudflare', k8s: 'K8s' });
+  var ICON = dict({
     service: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6"/>',
     database: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
     queue: '<rect x="2.5" y="8" width="5" height="8" rx="1"/><rect x="9.5" y="8" width="5" height="8" rx="1"/><rect x="16.5" y="8" width="5" height="8" rx="1"/>',
@@ -51,7 +48,7 @@
     security: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
     loadbalancer: '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="12" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v9M11 9l-5 7.5M13 9l5 7.5"/>',
     generic: '<rect x="4" y="4" width="16" height="16" rx="4"/>'
-  };
+  });
   // Predefined connection types (kind of slidive_relation), in legend order.
   var REL = [
     ['sync', 'request / response'], ['async', 'event / message'], ['data', 'data read / write'],
@@ -59,10 +56,10 @@
     ['control', 'deploy / control']
   ];
   // Predefined group looks (kind of slidive_group).
-  var GROUP = {
+  var GROUP = dict({
     account: 'account', region: 'region', zone: 'availability zone', network: 'network', subnet: 'subnet',
     resource_group: 'resource group', cluster: 'cluster', boundary: 'trust boundary', external: 'external', generic: 'group'
-  };
+  });
 
   var viewport = document.getElementById('viewport');
   var crumbs = document.getElementById('crumbs');
@@ -77,6 +74,11 @@
 
   // -------------------------------------------------------------- helpers
   function arr(x) { return x || []; }
+  // A lookup table, optionally filled from a literal. It has no prototype: a
+  // plain {} already "has" constructor, toString, ... and would answer for a
+  // block or slide with such an id. Tables looked up by anything from the spec,
+  // the address or the browser's storage are made with it.
+  function dict(entries) { return Object.assign(Object.create(null), entries); }
   function el(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -143,7 +145,7 @@
   // Collect slidive_style blocks into one stylesheet. CSS comes from the
   // diagram author's own Terraform code; it is inserted as text, not HTML.
   function injectStyles(root) {
-    var rules = {};
+    var rules = dict();
     function take(s) { if (s) rules[safe(s.name)] = s.css; }
     (function walk(l) {
       take(l.style);
@@ -179,16 +181,16 @@
   // it, and the cards sharing them stay centred in the wider track.
   function geom(layout, sizes, pad) {
     var comps = flatComps(layout), groups = flatGroups(layout);
-    sizes = sizes || {};
+    sizes = sizes || dict();
     if (pad == null) pad = PAD;
     function size(id) { return sizes[id] || { w: CARD_W, h: CARD_H }; }
     var cols = Math.max(1, Math.ceil(Math.sqrt(comps.length)));
-    var cell = {};
+    var cell = dict();
     comps.forEach(function (c, i) {
       cell[c.id] = { x: c.x != null ? c.x : i % cols, y: c.y != null ? c.y : Math.floor(i / cols) };
     });
 
-    var foot = {};  // group id -> {interior, full} in grid units
+    var foot = dict();  // group id -> {interior, full} in grid units
     (function walk(gs) {
       arr(gs).forEach(function (g) {
         walk(g.groups);
@@ -201,7 +203,7 @@
       });
     })(layout.groups);
 
-    var lp = {}, rp = {}, tp = {}, bp = {};
+    var lp = dict(), rp = dict(), tp = dict(), bp = dict();
     function bump(m, k, v) { m[k] = (m[k] || 0) + v; }
     groups.forEach(function (n) {
       var i = foot[n.g.id].interior;
@@ -212,13 +214,13 @@
     var ys = Object.keys(cell).map(function (k) { return cell[k].y; });
     var minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs);
     var minY = Math.min.apply(null, ys), maxY = Math.max.apply(null, ys);
-    var colW = {}, rowH = {};
+    var colW = dict(), rowH = dict();
     comps.forEach(function (c) {
       var s = size(c.id), p = cell[c.id];
       colW[p.x] = Math.max(colW[p.x] || CARD_W, s.w);
       rowH[p.y] = Math.max(rowH[p.y] || CARD_H, s.h);
     });
-    var colX = {}, rowY = {}, acc = 0, c;
+    var colX = dict(), rowY = dict(), acc = 0, c;
     for (c = minX; c <= maxX; c++) {
       colX[c] = acc;
       acc += (colW[c] || CARD_W) + Math.max(GAP_X, (rp[c] || 0) + (lp[c + 1] || 0) + SEP);
@@ -229,13 +231,13 @@
       acc += (rowH[c] || CARD_H) + Math.max(GAP_Y, (bp[c] || 0) + (tp[c + 1] || 0) + SEP);
     }
 
-    var rects = {}, frames = [];
+    var rects = dict(), frames = [];
     comps.forEach(function (c) {
       var s = size(c.id), p = cell[c.id];
       rects[c.id] = { x: colX[p.x] + ((colW[p.x] || CARD_W) - s.w) / 2,
         y: rowY[p.y] + ((rowH[p.y] || CARD_H) - s.h) / 2, w: s.w, h: s.h };
     });
-    var owner = {};  // component id -> owning group
+    var owner = dict();  // component id -> owning group
     (function walk(gs, depth, parent) {
       var outers = [];
       arr(gs).forEach(function (g) {
@@ -272,7 +274,7 @@
   // holds the level it opens, laid out the same way (recursively). Paths in
   // `open` run from the slide: 'orders-api', 'orders-api.order-service'.
   function layoutTree(layout, open, path) {
-    var sizes = {}, kids = {};
+    var sizes = dict(), kids = dict();
     flatComps(layout).forEach(function (c) {
       var p = path.concat(c.id);
       if (!c.detail || !open[p.join('.')]) return;
@@ -310,7 +312,7 @@
     var id = 'arrow' + (++uid);
     var marker = svgEl('marker', { id: id, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 8, markerHeight: 8, orient: 'auto-start-reverse' });
     marker.appendChild(svgEl('path', { d: 'M0 0L10 5L0 10z', fill: 'context-stroke' }));  // arrow takes the line colour
-    var defs = svgEl('defs', {});
+    var defs = svgEl('defs');
     defs.appendChild(marker);
     svg.appendChild(defs);
     return 'url(#' + id + ')';
@@ -389,7 +391,7 @@
       kind.appendChild(el('span', 'gdot'));
       kind.appendChild(el('span', 'klabel', groupLabel(c)));
     } else {
-      kind.style.setProperty('--accent', KIND_COLOR[c.kind] || KIND_COLOR.generic);
+      kind.style.setProperty('--accent', kindColor(c.kind));
       kind.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICON[c.kind] || ICON.generic) + '</svg>';
       var label = el('span', 'klabel', c.service || c.kind);
       if (c.service) label.title = c.kind;
@@ -405,7 +407,7 @@
     var slot = el('div', 'slot' + (c.detail ? ' has-detail' : '') + (link ? ' linked' : ''));
     slot.dataset.id = c.id;
     slot.style.cssText = 'left:' + r.x + 'px;top:' + r.y + 'px;width:' + r.w + 'px;height:' + r.h + 'px;' +
-      '--accent:' + (KIND_COLOR[c.kind] || KIND_COLOR.generic);
+      '--accent:' + kindColor(c.kind);
     // .hit stays flat on the floor: hover/click keep working while the card lifts
     slot.appendChild(el('div', 'hit'));
     slot.appendChild(el('div', 'shadow'));
@@ -492,7 +494,7 @@
     zone.dataset.id = c.id;
     zone.dataset.key = key;
     zone.style.cssText = 'left:' + r.x + 'px;top:' + r.y + 'px;width:' + r.w + 'px;height:' + r.h + 'px;' +
-      'transform:translateZ(' + lift + 'px);--accent:' + (KIND_COLOR[c.kind] || KIND_COLOR.generic);
+      'transform:translateZ(' + lift + 'px);--accent:' + kindColor(c.kind);
     var frame = el('div', 'zframe' + styleClass(c.style));
     zone.appendChild(frame);
     var head = el('div', 'zhead');
@@ -528,7 +530,7 @@
   // closes, both.
   function renderLevel(box, t, ids, cloud, want, out) {
     var g = t.geom, here = ids.concat(t.path);
-    var L = { path: t.path, t: t, groups: {}, cards: {}, zones: {}, links: null };
+    var L = { path: t.path, t: t, groups: dict(), cards: dict(), zones: dict(), links: null };
     out.push(L);
     g.frames.slice().sort(function (a, b) { return a.depth - b.depth; }).forEach(function (f) {
       var e = buildGroup(f, here, cloud);
@@ -819,7 +821,7 @@
   var treeOn = false, treeItems = [], treeMarked = null;
   // Branches can be folded. Which ones are folded is kept in the browser per
   // diagram, keyed by the path of slide ids (the root is '').
-  var TREE_KEY = 'slidive.tree.folded:' + SPEC.root.title, folded = {};
+  var TREE_KEY = 'slidive.tree.folded:' + SPEC.root.title, folded = dict();
   try { (JSON.parse(localStorage.getItem(TREE_KEY) || '[]') || []).forEach(function (k) { folded[k] = true; }); }
   catch (err) { /* file:// without storage */ }
   function saveFolded() {
@@ -856,7 +858,7 @@
     b.type = 'button';
     b.title = title + ' · ' + n + ' block' + (n === 1 ? '' : 's');
     var dot = el('span', 'dot');
-    if (comp) dot.style.setProperty('--accent', KIND_COLOR[comp.kind] || KIND_COLOR.generic);
+    if (comp) dot.style.setProperty('--accent', kindColor(comp.kind));
     b.appendChild(dot);
     b.appendChild(el('span', 'name', title));
     b.appendChild(el('span', 'count', String(n)));
@@ -964,7 +966,7 @@
   // short name: the title of that block. A layout drawn in more than one
   // place opens from the shallowest one.
   var SLIDES = (function () {
-    var out = {}, queue = [{ layout: SPEC.root, ids: [], label: SPEC.root.title }];
+    var out = dict(), queue = [{ layout: SPEC.root, ids: [], label: SPEC.root.title }];
     while (queue.length) {
       var q = queue.shift();
       if (out[q.layout.id]) continue;
@@ -1165,8 +1167,8 @@
   // view.open lists the blocks drawn expanded on the current slide, as paths
   // from it: 'orders-api', 'orders-api.order-service'. A nested block shows only
   // while every block around it is open too.
-  var openMem = {};  // slide (ids joined by '/') -> what the reader left open there
-  function toSet(list) { var set = {}; list.forEach(function (p) { set[p] = true; }); return set; }
+  var openMem = dict();  // slide (ids joined by '/') -> what the reader left open there
+  function toSet(list) { var set = dict(); list.forEach(function (p) { set[p] = true; }); return set; }
   function levelIn(set, path) {
     for (var i = 1; i <= path.length; i++) if (!set[path.slice(0, i).join('.')]) return false;
     return true;
@@ -1271,7 +1273,7 @@
     });
     var opening = single && !!newSet[root], apath = single ? root.split('.') : null;
 
-    var levels = [], byPath = {};
+    var levels = [], byPath = dict();
     v.plane.replaceChildren(v.plane.querySelector('.floor'));
     renderLevel(v.plane, layoutTree(v.layout, both, []), v.ids, undefined, function (key, c, t) {
       return { zone: !!t.kids[c.id],
@@ -1526,7 +1528,7 @@
   }
   function renderLegend(t) {
     legend.textContent = '';
-    var used = {}, gkinds = [], seen = {};
+    var used = dict(), gkinds = [], seen = dict();
     treeLayouts(t).forEach(function (layout) {
       arr(layout.relations).forEach(function (r) { used[r.kind || 'sync'] = true; });
       flatGroups(layout).forEach(function (n) {
@@ -1569,7 +1571,7 @@
       body.innerHTML = md(c.description);   // md() escapes all input first
       panel.appendChild(body);
     }
-    var keys = Object.keys(c.meta || {}).sort();
+    var keys = Object.keys(c.meta || dict()).sort();
     if (keys.length) {
       var dl = el('dl');
       keys.forEach(function (k) { dl.appendChild(el('dt', null, k)); dl.appendChild(el('dd', null, c.meta[k])); });
@@ -1662,7 +1664,7 @@
       panel.appendChild(body);
     }
     if (arr(layout.sources).length) panel.appendChild(sourceList(layout.sources, 'Slide sources'));
-    var names = {};
+    var names = dict();
     flatComps(layout).forEach(function (c) { names[c.id] = c.title; });
     flatGroups(layout).forEach(function (n) { names[n.g.id] = n.g.title; });
     var rels = arr(layout.relations).filter(function (r) { return arr(r.sources).length; });
@@ -1685,7 +1687,7 @@
   var searchBox = document.getElementById('search'), q = document.getElementById('q');
   var results = document.getElementById('search-results');
   var INDEX = (function () {
-    var out = [], done = {};
+    var out = [], done = dict();
     (function walk(layout) {
       var slide = SLIDES[layout.id];
       if (done[layout.id] || !slide) return;
@@ -1694,7 +1696,7 @@
         : SPEC.root.title;
       flatComps(layout).forEach(function (c) {
         if (c.link) return;
-        var meta = Object.keys(c.meta || {}).map(function (k) { return k + ': ' + c.meta[k]; }).join(' · ');
+        var meta = Object.keys(c.meta || dict()).map(function (k) { return k + ': ' + c.meta[k]; }).join(' · ');
         out.push({ c: c, slide: slide, where: where, order: out.length,
           f: { title: c.title, id: c.id, label: [c.service, c.kind, c.cloud].filter(Boolean).join(' '),
             meta: meta, where: where, desc: (c.description || '').replace(/[`*]/g, '').replace(/\s+/g, ' ').trim() } });
@@ -1770,7 +1772,7 @@
       var li = el('li', 'sr-opt');
       li.id = 'sr-' + i;
       li.setAttribute('role', 'option');
-      li.style.setProperty('--accent', KIND_COLOR[c.kind] || KIND_COLOR.generic);
+      li.style.setProperty('--accent', kindColor(c.kind));
       li.appendChild(el('span', 'dot'));
       var text = el('span', 'sr-text');
       text.appendChild(marked(c.title, tokens)).className = 'sr-title';
@@ -1848,33 +1850,33 @@
   // arrow, a pointing hand or a teacher's pointer stick. It is drawn over the
   // page and follows the mouse; the system cursor is hidden while it is on.
   // `hot` is the tip as a fraction of the drawing; `size` its width at 1x.
-  var INK = '#0b1020';
-  var POINTERS = {
+  // Its colours are the --art-* properties in viewer.css.
+  var POINTERS = dict({
     none: { name: 'Default' },
     laser: { name: 'Laser', size: 18, ratio: 1, hot: [0.5, 0.5] },
     spotlight: { name: 'Spotlight', size: 26, ratio: 1, hot: [0.5, 0.5], radius: 150 },
     arrow: { name: 'Arrow', size: 42, ratio: 32 / 24, hot: [2 / 24, 2 / 32],
-      svg: '<svg viewBox="0 0 24 32"><path d="M2 2v24l6.5-6 4 9.5 4-1.7-3.9-9.2H21z" fill="#facc15" stroke="' + INK +
-        '" stroke-width="1.6" stroke-linejoin="round"/></svg>' },
+      svg: '<svg viewBox="0 0 24 32"><path d="M2 2v24l6.5-6 4 9.5 4-1.7-3.9-9.2H21z" style="fill:var(--art-arrow);stroke:var(--art-ink)"' +
+        ' stroke-width="1.6" stroke-linejoin="round"/></svg>' },
     hand: { name: 'Hand', size: 50, ratio: 36 / 32, hot: [13.5 / 32, 1.2 / 36],
       svg: (function () {
         var shapes = '<rect x="11" y="1" width="5" height="19" rx="2.5"/>' +
           '<rect x="15.4" y="10" width="4.6" height="11" rx="2.3"/><rect x="19.5" y="11.2" width="4.6" height="10" rx="2.3"/>' +
           '<rect x="23.6" y="12.8" width="4.4" height="9" rx="2.2"/><rect x="11" y="15" width="17" height="14" rx="5"/>' +
           '<rect x="5" y="15.5" width="6.5" height="12" rx="3" transform="rotate(-32 8 24)"/>';
-        return '<svg viewBox="0 0 32 36"><g fill="' + INK + '" stroke="' + INK + '" stroke-width="2.6" stroke-linejoin="round">' + shapes +
-          '<rect x="12.5" y="27" width="14" height="8" rx="1.8"/></g><g fill="#fff7ed">' + shapes + '</g>' +
-          '<rect x="12.5" y="27.5" width="14" height="7" rx="1.5" fill="#38bdf8"/>' +
-          '<path d="M15.5 13v6M19.6 14.2v5.6M23.7 15.8v4.6" stroke="' + INK + '" stroke-width="1.1" stroke-linecap="round"/></svg>';
+        return '<svg viewBox="0 0 32 36"><g style="fill:var(--art-ink);stroke:var(--art-ink)" stroke-width="2.6" stroke-linejoin="round">' + shapes +
+          '<rect x="12.5" y="27" width="14" height="8" rx="1.8"/></g><g style="fill:var(--art-hand)">' + shapes + '</g>' +
+          '<rect x="12.5" y="27.5" width="14" height="7" rx="1.5" style="fill:var(--art-hand-cuff)"/>' +
+          '<path d="M15.5 13v6M19.6 14.2v5.6M23.7 15.8v4.6" style="stroke:var(--art-ink)" stroke-width="1.1" stroke-linecap="round"/></svg>';
       })() },
     stick: { name: 'Pointer stick', size: 230, ratio: 1, hot: [5 / 200, 5 / 200],
       svg: '<svg viewBox="0 0 200 200"><defs><linearGradient id="ptr-wood" x1="0" y1="1" x2="1" y2="0">' +
-        '<stop offset="0" stop-color="#7c4a1e"/><stop offset=".45" stop-color="#d69a5a"/><stop offset="1" stop-color="#8a5526"/>' +
+        '<stop offset="0" style="stop-color:var(--art-stick-dark)"/><stop offset=".45" style="stop-color:var(--art-stick-light)"/><stop offset="1" style="stop-color:var(--art-stick-end)"/>' +
         '</linearGradient></defs>' +
-        '<path d="M6.2 3.8L196.2 187.8 187.8 196.2 3.8 6.2z" fill="url(#ptr-wood)" stroke="' + INK + '" stroke-width="1.4" stroke-linejoin="round"/>' +
-        '<path d="M6.2 3.8L22 18.4 18.4 22 3.8 6.2z" fill="#e11d48" stroke="' + INK + '" stroke-width="1.4" stroke-linejoin="round"/>' +
-        '<path d="M156 151.4L164.6 159.4 159.4 164.6 151.4 156z" fill="' + INK + '" opacity=".55"/></svg>' }
-  };
+        '<path d="M6.2 3.8L196.2 187.8 187.8 196.2 3.8 6.2z" fill="url(#ptr-wood)" style="stroke:var(--art-ink)" stroke-width="1.4" stroke-linejoin="round"/>' +
+        '<path d="M6.2 3.8L22 18.4 18.4 22 3.8 6.2z" style="fill:var(--art-stick-tip);stroke:var(--art-ink)" stroke-width="1.4" stroke-linejoin="round"/>' +
+        '<path d="M156 151.4L164.6 159.4 159.4 164.6 151.4 156z" style="fill:var(--art-ink)" opacity=".55"/></svg>' }
+  });
   var pointerEl = document.getElementById('pointer'), spotEl = document.getElementById('spotlight');
   var trailEl = document.getElementById('trail'), trailCtx = trailEl.getContext('2d');
   var pointerMenu = document.getElementById('pointer-menu'), pointerToggle = document.getElementById('pointer-toggle');
@@ -1931,9 +1933,10 @@
     ptr.trail = ptr.trail.filter(function (p) { return now - p.t < TRAIL_MS; });
     var dot = POINTERS.laser.size * ptr.scale;
     trailCtx.lineCap = 'round';
+    var rgb = getComputedStyle(trailEl).getPropertyValue('--art-laser-trail');
     for (var i = 1; i < ptr.trail.length; i++) {
       var a = ptr.trail[i - 1], b = ptr.trail[i], life = 1 - (now - b.t) / TRAIL_MS;
-      trailCtx.strokeStyle = 'rgba(255, 45, 45, ' + (0.55 * life).toFixed(3) + ')';
+      trailCtx.strokeStyle = 'rgba(' + rgb + ', ' + (0.55 * life).toFixed(3) + ')';
       trailCtx.lineWidth = Math.max(1, dot * 0.55 * life);
       trailCtx.beginPath();
       trailCtx.moveTo(a.x, a.y);

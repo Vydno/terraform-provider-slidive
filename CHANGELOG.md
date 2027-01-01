@@ -2,7 +2,16 @@
 
 BUG FIXES:
 
+* `slidive_bundle`: two different layouts with the same `id` in one diagram are now an error. Such a diagram used to build, but search in the viewer found the blocks of only one of the two layouts. If you get this error, give one of the layouts another `id`, and update any `link` that should point to it. The same layout used as `detail` of several components still builds.
+* `slidive_layout`: when only some blocks of a layout have `x`/`y`, the others no longer land on top of them. Blocks with both coordinates keep their cell, a block with only one takes the first free cell of that column or row, and the rest fill the free cells row by row in declaration order. Blocks without both coordinates may move in such layouts; layouts where every block has coordinates, or none has, do not change.
+* Provider `catalog`: mistakes in custom entries that were silently ignored are now errors at plan time, reported together, each with the number of its entry: an unknown field (`servise`) and a `match` key that can never apply (`cloudflare:zone`, `aws:rds:db:orders`, `type:aws_*_table`). **A catalog that applied on 0.1.0 can now fail**: remove or correct what the error names. This includes extra fields used as comments.
+* `sources` accepts a source passed as a whole object, e.g. `sources = [each.value.src]` in a `for_each` block; `terraform validate` no longer reports its `kind` and `ref` as missing.
+* Viewer: a layout, block or cloud named like a built-in property of JavaScript objects (`constructor`, for example) no longer breaks the diagram.
 * Provider `catalog`: a value that is unknown at plan time is no longer silently replaced by the built-in catalog, which gave a diagram that changed on the next plan. A `slidive_component` or `slidive_group` that has `ref` or `type` and is read during plan now fails. **A configuration that applied on 0.1.0 can now fail**, on its first apply and whenever the resource used in `catalog` changes: build the catalog from literals, variables or `file()`, or add `depends_on` with that resource to the data source.
+
+ENHANCEMENTS:
+
+* Releases carry `slidive-demo_<version>.zip`: the viewer and the built examples with their source, for serving the demo on a website without Terraform.
 
 ## 0.1.0 (Unreleased)
 

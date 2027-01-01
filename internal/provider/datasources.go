@@ -67,16 +67,19 @@ type sourceModel struct {
 }
 
 func sourcesAttr() schema.ListNestedAttribute {
+	source := schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
+		"kind": schema.StringAttribute{Required: true, Description: "live (the running resource) | code (application code) | " +
+			"deploy (Helm chart, manifests, CI) | iac (Terraform or other infrastructure code) | doc (a document or URL)."},
+		"ref": schema.StringAttribute{Required: true, Description: "Where to look: a read-only command or API call, " +
+			"repo:path:line, or a URL."},
+		"note": schema.StringAttribute{Optional: true, Description: "What to check there."},
+	}}
 	return schema.ListNestedAttribute{Optional: true,
 		Description: "Where the facts shown for this element can be checked, most trustworthy first; " +
-			"for whoever updates the diagram later (a person or an agent).",
-		NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
-			"kind": schema.StringAttribute{Required: true, Description: "live (the running resource) | code (application code) | " +
-				"deploy (Helm chart, manifests, CI) | iac (Terraform or other infrastructure code) | doc (a document or URL)."},
-			"ref": schema.StringAttribute{Required: true, Description: "Where to look: a read-only command or API call, " +
-				"repo:path:line, or a URL."},
-			"note": schema.StringAttribute{Optional: true, Description: "What to check there."},
-		}},
+			"for whoever updates the diagram later (a person or an agent). " +
+			"A source can be written out or passed as a whole object, e.g. sources = [each.value.source].",
+		CustomType:   sourcesType{types.ListType{ElemType: source.Type()}},
+		NestedObject: source,
 	}
 }
 
@@ -272,9 +275,12 @@ func (d *componentDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp
 			"id":          schema.StringAttribute{Required: true, Description: "Unique within its layout; used in deep links."},
 			"description": schema.StringAttribute{Optional: true, Description: "Short markdown (paragraphs, - lists, `code`, **bold**)."},
 			"meta":        schema.MapAttribute{Optional: true, ElementType: types.StringType, Description: "Key/value facts; merged over facts parsed from ref."},
-			"x":           schema.Int64Attribute{Optional: true, Description: "Grid column. Auto-placed when omitted (required when the layout has groups)."},
-			"y":           schema.Int64Attribute{Optional: true, Description: "Grid row."},
-			"detail":      schema.StringAttribute{Optional: true, Description: "slidive_layout.spec shown when the component is zoomed into."},
+			"x": schema.Int64Attribute{Optional: true, Description: "Grid column. Required when the layout has groups. Without groups, blocks with both x and y keep their cell, " +
+				"a block with only one of them takes the first free cell of that column or row, " +
+				"and the rest fill the free cells row by row in the order of slidive_layout.components, " +
+				"in a grid from x = 0, y = 0 with as many columns as the square root of the number of blocks, rounded up."},
+			"y":      schema.Int64Attribute{Optional: true, Description: "Grid row. Required and auto-placed like x."},
+			"detail": schema.StringAttribute{Optional: true, Description: "slidive_layout.spec shown when the component is zoomed into."},
 			"link": schema.SingleNestedAttribute{Optional: true,
 				Description: "For a box that stands for something drawn on another slide: the card gets a tab that opens that slide, " +
 					"and a click goes to the linked block (its own slide when it has one, else its slide with the block highlighted). " +
@@ -429,7 +435,8 @@ func (d *layoutDS) Schema(_ context.Context, _ datasource.SchemaRequest, resp *d
 	resp.Schema = schema.Schema{
 		Description: "One slide/level: a set of components and the relations between them.",
 		Attributes: map[string]schema.Attribute{
-			"id":          schema.StringAttribute{Required: true, Description: "Slide id: lowercase letters, digits and dashes. Used in viewer URLs and as the target of slidive_component.link."},
+			"id": schema.StringAttribute{Required: true, Description: "Slide id: lowercase letters, digits, '-' and '_'. The target of slidive_component.link. " +
+				"Unique within a diagram: slidive_bundle refuses two different layouts with one id; the same layout can be the detail of several components."},
 			"title":       schema.StringAttribute{Required: true, Description: "Slide title, shown in the breadcrumbs and the slide tree."},
 			"description": schema.StringAttribute{Optional: true, Description: "Short markdown shown under the slide title."},
 			"components":  schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "Top-level (ungrouped) slidive_component.spec list."},
@@ -463,6 +470,7 @@ func (d *layoutDS) Read(ctx context.Context, req datasource.ReadRequest, resp *d
 		resp.Diagnostics.AddError("Invalid slidive_layout", err.Error())
 		return
 	}
+	l.place()
 	setSpec(ctx, "layout", l, &m.Spec, &m, resp)
 }
 

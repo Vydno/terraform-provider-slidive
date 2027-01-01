@@ -128,4 +128,4 @@ resource "local_file" "site" {
 
 ### Optional
 
-- `catalog` (String) Extra catalog entries as a JSON array, e.g. file("catalog.json") or jsonencode([...]). Its value must be known at plan time (literals, variables, file()), unless the data sources that need it are read during apply. Entry: {match = ["type:<resource type>" | "aws:..." | "azure:..." | "gcp:..."], cloud, service, kind, group_kind}. Custom entries take precedence over the built-in catalog and may override single fields (e.g. only the label).
+- `catalog` (String) Extra catalog entries as a JSON array, e.g. file("catalog.json") or jsonencode([...]). Its value must be known at plan time (literals, variables, file()), unless the data sources that need it are read during apply. An unknown field or a key that can never match is an error. Entry: {match = ["type:<resource type>" | "aws:..." | "azure:..." | "gcp:..."], cloud, service, kind, group_kind}. Custom entries take precedence over the built-in catalog and may override single fields (e.g. only the label).
