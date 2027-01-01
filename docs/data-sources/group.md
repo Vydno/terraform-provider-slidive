@@ -46,7 +46,7 @@ data "slidive_group" "vpc" {
 - `sources` (Attributes List) Where the facts shown for this element can be checked, most trustworthy first; for whoever updates the diagram later (a person or an agent). A source can be written out or passed as a whole object, e.g. sources = [each.value.source]. (see [below for nested schema](#nestedatt--sources))
 - `style` (String) slidive_style.spec applied to the frame.
 - `title` (String) Defaults to the resource name parsed from ref, else the id.
-- `type` (String) Terraform resource type (e.g. "cloudflare_zone", "kubernetes_deployment_v1") or any custom type from your catalog. Needed where ids are opaque (Cloudflare, Kubernetes). Its catalog entry takes precedence over ref for kind, cloud and service; title and meta still come from ref.
+- `type` (String) Terraform resource type (e.g. "cloudflare_zone", "kubernetes_deployment_v1") or any custom type from your catalog. Needed where ids are opaque (Cloudflare, Kubernetes). Each of kind, cloud and service that its catalog entry gives takes precedence over ref, unless the entry matches the type only by a key that ends in *: then an exact entry for ref goes first. Title and meta still come from ref.
 
 ### Read-Only
 
