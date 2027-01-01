@@ -221,8 +221,19 @@ func TestResolveDataServices(t *testing.T) {
 	}
 	// Dataset ids are shared by BigQuery, Healthcare and Vertex AI, and BigQuery
 	// and Bigtable table ids give the same key, so none is guessed from the id
-	// alone.
-	for _, ref := range []string{"projects/p/datasets/d", "projects/p/locations/l/datasets/d", "projects/p/datasets/d/tables/t", "projects/p/instances/i/tables/t"} {
+	// alone. The same holds for instances (Spanner, Bigtable, Cloud SQL), jobs
+	// (Dataflow, Cloud Run) and databases (Spanner, Firestore), and a Glue ARN
+	// of another type is not a job, a crawler or a database.
+	for _, ref := range []string{
+		"projects/p/datasets/d",
+		"projects/p/locations/l/datasets/d",
+		"projects/p/datasets/d/tables/t",
+		"projects/p/instances/i/tables/t",
+		"projects/p/instances/i",
+		"projects/p/locations/l/jobs/j",
+		"projects/p/databases/d",
+		aws("glue", "workflow/nightly"),
+	} {
 		if r := cat.Resolve(ref, ""); r.Matched {
 			t.Errorf("%s: must not be guessed, got %+v", ref, r)
 		}
