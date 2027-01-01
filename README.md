@@ -5,6 +5,14 @@ Terraform provider `vydno/slidive` (`terraform-provider-slidive`).
 Multi-level, zoomable infrastructure diagrams from Terraform code. Every block on a
 diagram is clickable: the camera flies into it and shows the next level of detail.
 
+<!-- Recorded from examples/shop by `make recording` (first time: `make recording-tools`; needs Node.js and ffmpeg). -->
+<a href="docs/assets/demo.mp4">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/demo-poster.png">
+    <img src="docs/assets/demo.webp" width="960" alt="The viewer: a click on a block opens the level inside it, the same block expands in place, a search jumps to a block, and the breadcrumb leads back">
+  </picture>
+</a>
+
 ```
 examples/shop/main.tf ──terraform──▶ provider (data sources) ──▶ files map ──local_file──▶ examples/shop/site/
                                                                      (or aws_s3_object)
@@ -237,6 +245,8 @@ Checked on `plan`:
 - when a layout has groups, every block has `x`/`y`;
 - two blocks cannot share a cell;
 - `id`s are unique across blocks and groups;
+- layout `id`s are unique within a diagram (`slidive_bundle`); the same layout can still be
+  the `detail` of several blocks;
 - a group's area contains no blocks of other groups;
 - neighbouring groups do not overlap;
 - a `boundary` block stands outside the group's inner area;
@@ -372,15 +382,22 @@ viewer/                       the viewer, embedded in the binary with go:embed
 templates/, examples/         the docs index template and an example for every data source
 docs/                         generated docs for the Terraform Registry (committed)
 examples/shop/                the full demo (`make demo`)
+examples/floodwatch/          a multi-cloud demo (`make demo EXAMPLE=floodwatch`)
+examples/playcount/           a migration told with styles (`make demo EXAMPLE=playcount`)
 tools/                        tfplugindocs and copywrite (a separate go.mod)
 ```
 
 - `make generate` formats `examples/` and regenerates `docs/` from the provider schema,
   `templates/` and `examples/`. Run it after changing attribute descriptions or examples,
   and commit `docs/`: CI checks that it matches.
-- `make examples` runs `terraform apply` on the docs examples with the local build; CI
-  does the same for Terraform 1.13–1.15.
+- `make examples` runs `terraform apply` on the docs examples, `examples/floodwatch` and
+  `examples/playcount` with the local build; CI does the same for Terraform 1.13–1.15.
+- `make demo-bundle` builds the demo bundle (see below) into `dist/demo/` with the local build.
 - `make lint` = `golangci-lint run` (config in `.golangci.yml`).
+- Every colour of the viewer is a CSS custom property of the `:root` block in
+  `viewer/viewer.css`. The only other colours are the fixed ones of the presentation
+  pointer's artwork (`--art-*`, one block in the same file). `go test ./viewer` fails on a
+  colour literal anywhere else.
 
 ### Releases
 
@@ -418,6 +435,34 @@ Release `1.0.0` is made by hand only (see below).
   CI and locally: `bash .github/scripts/release_test.sh` (the bash 3.2 of macOS works too).
   To see what would happen without tagging: `GITHUB_REPOSITORY=Vydno/terraform-provider-slidive .github/scripts/release.sh tag --dry-run`
   (needs an authenticated `gh`).
+
+### The demo bundle
+
+Every release carries `slidive-demo_<version>.zip`, from which a website can serve the
+live demo without running Terraform:
+
+```
+manifest.json            version, and for each example: id, title, description, entry
+viewer/                  viewer.js, viewer.css
+examples/<id>/source/    the Terraform source of the example
+examples/<id>/site/      index.html, spec.js, spec.json
+LICENSE
+```
+
+To serve an example, put the files of `viewer/` and of `examples/<id>/site/` into one
+directory: that is the site Terraform built, byte for byte. `entry` is the id of the slide
+that opens first; `title` and `description` are those of the diagram and its first slide.
+
+The checksum is in `slidive-demo_<version>.zip.sha256`, in the format of `sha256sum`. It is
+not in the signed `SHA256SUMS`, which the Terraform Registry reads as the list of provider
+archives.
+
+`make demo-bundle` builds it with `.github/scripts/demo-bundle.sh`. In a release it is
+built in a job of its own, which can read the repository and nothing else: building it runs
+Terraform and the downloaded `hashicorp/local`, so it is kept away from the signing key and
+the token that publishes. The version and checksums of `hashicorp/local` are pinned in
+`.github/scripts/demo-bundle.lock.hcl`. To add an example, add its directory to the list in
+the script.
 
 ### Protecting `main` and the tags
 

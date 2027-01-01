@@ -2,8 +2,6 @@ package provider
 
 import (
 	_ "embed"
-	"encoding/json"
-	"fmt"
 	"regexp"
 	"strings"
 	"sync"
@@ -47,49 +45,17 @@ func BuiltinCatalog() (*Catalog, error) {
 // LoadCatalog parses the built-in catalog plus an optional custom one (JSON
 // array of entries). Custom entries take precedence.
 func LoadCatalog(custom string) (*Catalog, error) {
-	var builtin []CatalogEntry
-	if err := json.Unmarshal(builtinCatalogJSON, &builtin); err != nil {
-		return nil, fmt.Errorf("built-in catalog: %w", err)
-	}
-	if err := normalize("built-in catalog", builtin); err != nil {
+	builtin, err := parseCatalog("built-in catalog", builtinCatalogJSON)
+	if err != nil {
 		return nil, err
 	}
 	var own []CatalogEntry
 	if strings.TrimSpace(custom) != "" {
-		if err := json.Unmarshal([]byte(custom), &own); err != nil {
-			return nil, fmt.Errorf("catalog must be a JSON array of {match, cloud, service, kind, group_kind} objects: %w", err)
-		}
-		if err := normalize("catalog", own); err != nil {
+		if own, err = parseCatalog("catalog", []byte(custom)); err != nil {
 			return nil, err
 		}
 	}
 	return &Catalog{entries: append(own, builtin...)}, nil
-}
-
-func normalize(src string, es []CatalogEntry) error {
-	for i := range es {
-		e := &es[i]
-		if len(e.Match) == 0 {
-			return fmt.Errorf("%s entry %d: match must list at least one key", src, i)
-		}
-		for j, m := range e.Match {
-			if !strings.Contains(m, ":") {
-				return fmt.Errorf("%s entry %d: match %q must look like type:<resource type>, aws:..., azure:..., gcp:... or <prefix>:<rest>", src, i, m)
-			}
-			e.Match[j] = strings.ToLower(strings.TrimSpace(m))
-		}
-		if e.Kind != "" {
-			if err := oneOf(fmt.Sprintf("%s entry %d: kind", src, i), e.Kind, componentKind); err != nil {
-				return err
-			}
-		}
-		if e.GroupKind != "" {
-			if err := oneOf(fmt.Sprintf("%s entry %d: group_kind", src, i), e.GroupKind, groupKind); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }
 
 // Resolved is what the catalog could tell about a ref/type.

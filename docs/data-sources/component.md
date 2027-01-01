@@ -68,12 +68,12 @@ data "slidive_component" "db_link" {
 - `meta` (Map of String) Key/value facts; merged over facts parsed from ref.
 - `ref` (String) Identifier of the real resource: AWS ARN or EC2 id, Azure resource ID, GCP id/self_link (e.g. aws_db_instance.x.arn, azurerm_subnet.x.id). Used to derive kind/cloud/service/title and meta (region, account, ...).
 - `service` (String) Display label of the concrete service ("RDS", "VNet"). Derived when omitted.
-- `sources` (Attributes List) Where the facts shown for this element can be checked, most trustworthy first; for whoever updates the diagram later (a person or an agent). (see [below for nested schema](#nestedatt--sources))
+- `sources` (Attributes List) Where the facts shown for this element can be checked, most trustworthy first; for whoever updates the diagram later (a person or an agent). A source can be written out or passed as a whole object, e.g. sources = [each.value.source]. (see [below for nested schema](#nestedatt--sources))
 - `style` (String) slidive_style.spec
 - `title` (String) Defaults to the resource name parsed from ref, else the id.
 - `type` (String) Terraform resource type (e.g. "cloudflare_zone", "kubernetes_deployment_v1") or any custom type from your catalog. Needed where ids are opaque (Cloudflare, Kubernetes); takes precedence over ref.
-- `x` (Number) Grid column. Auto-placed when omitted (required when the layout has groups).
-- `y` (Number) Grid row.
+- `x` (Number) Grid column. Required when the layout has groups. Without groups, blocks with both x and y keep their cell, a block with only one of them takes the first free cell of that column or row, and the rest fill the free cells row by row in the order of slidive_layout.components, in a grid from x = 0, y = 0 with as many columns as the square root of the number of blocks, rounded up.
+- `y` (Number) Grid row. Required and auto-placed like x.
 
 ### Read-Only
 
