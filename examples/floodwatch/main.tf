@@ -18,12 +18,6 @@ terraform {
   }
 }
 
-# The built-in catalog has no entry for BigQuery; catalog.json adds one, so the
-# warehouse below needs nothing but its `ref`.
-provider "slidive" {
-  catalog = file("${path.module}/catalog.json")
-}
-
 # Stand-ins for real identifiers. In a real stack you would write
 #   ref = google_pubsub_topic.readings.id / azurerm_container_app.dispatcher.id ...
 locals {
@@ -125,7 +119,8 @@ data "slidive_component" "readings" {
 data "slidive_component" "pipeline" {
   id          = "pipeline"
   title       = "Reading pipeline"
-  ref         = "${local.gcp_region}/clusters/streams" # -> GCP, GKE
+  ref         = "${local.gcp_region}/clusters/streams"
+  type        = "google_container_cluster" # -> GCP, GKE; other services have ids like this one
   description = "Rejects bad readings, averages the rest."
   detail      = data.slidive_layout.pipeline.spec
   x           = 3
@@ -139,7 +134,8 @@ data "slidive_component" "pipeline" {
 data "slidive_component" "warehouse" {
   id          = "warehouse"
   title       = "Level history"
-  ref         = "${local.gcp}/datasets/levels" # -> the entry in catalog.json
+  ref         = "${local.gcp}/datasets/levels"
+  type        = "google_bigquery_dataset" # -> GCP, BigQuery, database
   description = "Ten years of water levels per station."
   x           = 3
   y           = 1
@@ -152,7 +148,8 @@ data "slidive_component" "warehouse" {
 data "slidive_component" "forecast" {
   id          = "forecast"
   title       = "Flood forecast"
-  ref         = "${local.gcp_region}/services/forecast-api" # -> GCP, Cloud Run
+  ref         = "${local.gcp_region}/services/forecast-api"
+  type        = "google_cloud_run_v2_service" # -> GCP, Cloud Run; the id alone does not say so
   description = "Predicts levels for the next 48 hours."
   detail      = data.slidive_layout.forecast.spec
   x           = 2

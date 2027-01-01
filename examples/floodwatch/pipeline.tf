@@ -142,6 +142,7 @@ data "slidive_group" "pipeline_cluster" {
   id          = "cluster"
   title       = "streams"
   ref         = "${local.gcp_region}/clusters/streams"
+  type        = "google_container_cluster"
   description = "Regional cluster on three zones."
   groups = [
     data.slidive_group.pipeline_platform.spec,

@@ -67,19 +67,26 @@ type Resolved struct {
 	Keys                            []string          // lookup keys, for error messages
 }
 
-// Resolve looks up a ref and/or terraform resource type. Candidates are tried
-// most specific first (explicit type, then ref keys); every matching entry
+// Resolve looks up a ref and/or terraform resource type. Every matching entry
 // fills only the fields still empty, so a custom entry can override just the
-// label and inherit the rest from the built-in one. Wildcard entries are
-// consulted only after all exact matches.
+// label or the cloud and inherit the rest from the built-in one. The order is
+// the same for every field:
+//  1. exact keys, most specific first: the type, then the keys of the ref;
+//  2. wildcard entries, for the same keys in the same order;
+//  3. what the ref itself says (the cloud).
+//
+// For one key, custom entries come before built-in ones. Specificity goes
+// first because a ref also yields the keys of its parents: a custom entry for
+// a VNet must not relabel every subnet in it.
 func (c *Catalog) Resolve(ref, tfType string) Resolved {
 	var r Resolved
+	var refCloud string
 	if tfType != "" {
 		r.Keys = append(r.Keys, "type:"+strings.ToLower(tfType))
 	}
 	if ref != "" {
 		if p, ok := ParseRef(ref); ok {
-			r.Cloud, r.Name, r.Meta = p.Cloud, p.Name, p.Meta
+			refCloud, r.Name, r.Meta = p.Cloud, p.Name, p.Meta
 			r.Keys = append(r.Keys, p.Keys...)
 		}
 	}
@@ -102,6 +109,7 @@ func (c *Catalog) Resolve(ref, tfType string) Resolved {
 			}
 		}
 	}
+	fill(&r.Cloud, refCloud)
 	return r
 }
 
@@ -235,8 +243,51 @@ func parseAzure(ref string) (ParsedRef, bool) {
 	return p, true
 }
 
-// projects/{p}/[regions|zones|locations/{l}|global]/{collection}/{name}...,
+// gcpOwners names the API behind a bare GCP id whose last collection says too
+// little: Managed Kafka has topics as well as Pub/Sub, five services have
+// clusters. The key is the id without its names, so parent collections and the
+// place count. A path is listed only if a single service with a catalog entry
+// uses it (checked against Google's API discovery documents and the ids of the
+// google provider). Paths that are shared stay out, and resolve only by type or
+// self link:
+//
+//	projects/locations/clusters   GKE, AlloyDB, Managed Kafka, Redis Cluster, ...
+//	projects/locations/services   Cloud Run, Dataproc Metastore, Data Connect, ...
+//	projects/locations/datasets   Healthcare, Vertex AI, Translation, ...
+//	projects/instances            Spanner, Bigtable, Cloud SQL
+//	projects/instances/databases  Cloud SQL (its provider id), Spanner (its API name)
+var gcpOwners = map[string]string{
+	"projects/datasets":             "bigquery",
+	"projects/datasets/tables":      "bigquery",
+	"projects/instances/tables":     "bigtableadmin",
+	"projects/databases":            "firestore",
+	"projects/topics":               "pubsub",
+	"projects/subscriptions":        "pubsub",
+	"projects/managedzones":         "dns",
+	"projects/zones/instances":      "compute",
+	"projects/zones/clusters":       "container", // GKE before it had locations
+	"projects/regions/clusters":     "dataproc",
+	"projects/locations/streams":    "datastream",
+	"locations/namespaces/services": "run", // v1; under projects/ it is Service Directory
+}
+
+// gcpRegionPrefix is the location in a regional host such as
+// us-central1-run.googleapis.com.
+var gcpRegionPrefix = regexp.MustCompile(`^([a-z]+-[a-z]+[0-9]+|us|eu|global)-`)
+
+// gcpService reads the API from a host without its ".googleapis.com":
+// "run", "us-central1-run" and "run.us-central1.rep" are all "run".
+func gcpService(host string) string {
+	name, _, _ := strings.Cut(host, ".")
+	return gcpRegionPrefix.ReplaceAllString(name, "")
+}
+
+// parseGCP reads projects/{p}/[regions|zones|locations/{l}|global]/{collection}/{name}...,
 // optionally as https://<api>.googleapis.com/... or https://www.googleapis.com/<api>/<version>/...
+//
+// The API comes from the host of a self link, and for a bare id from gcpOwners.
+// A bare id that several services share yields only gcp:<collection>, which the
+// built-in catalog does not list for such collections.
 func parseGCP(ref string) (ParsedRef, bool) {
 	path, api := ref, ""
 	if rest, ok := strings.CutPrefix(ref, "https://"); ok {
@@ -260,10 +311,12 @@ func parseGCP(ref string) (ParsedRef, bool) {
 
 	segs := strings.Split(strings.Trim(path, "/"), "/")
 	p := ParsedRef{Cloud: "gcp", Meta: map[string]string{"id": ref}}
-	var colls []string
+	var colls, words []string // words: colls and places, that is the id without its names
+	namespace := ""
 	for i := 0; i < len(segs); i++ {
 		s := segs[i]
 		if s == "global" {
+			words = append(words, s)
 			continue
 		}
 		if i+1 >= len(segs) {
@@ -271,16 +324,29 @@ func parseGCP(ref string) (ParsedRef, bool) {
 		}
 		v := segs[i+1]
 		i++
+		words = append(words, strings.ToLower(s))
 		switch s {
 		case "projects":
 			p.Meta["project"], p.Name = v, v
 		case "regions", "zones", "locations":
 			p.Meta[strings.TrimSuffix(s, "s")] = v
 		case "namespaces":
-			p.Meta["project"] = v
+			namespace = v
 		default:
 			colls = append(colls, strings.ToLower(s))
 			p.Name = v
+		}
+	}
+	switch {
+	case namespace == "":
+	case p.Meta["project"] == "": // Cloud Run v1: the namespace is the project
+		p.Meta["project"] = namespace
+	default:
+		p.Meta["namespace"] = namespace
+		if len(colls) == 0 { // the namespace itself: not a project, and no key names it
+			p.Name = namespace
+			p.Meta["name"] = p.Name
+			return p, true
 		}
 	}
 	if len(colls) == 0 {
@@ -290,10 +356,20 @@ func parseGCP(ref string) (ParsedRef, bool) {
 		colls = []string{"projects"}
 	}
 	last := colls[len(colls)-1]
+	var owner string
 	if api != "" {
-		p.Keys = append(p.Keys, "gcp:"+strings.ToLower(api)+":"+last)
+		api = strings.ToLower(api)
+		p.Keys = append(p.Keys, "gcp:"+api+":"+last)
+		owner = gcpService(api)
+	} else {
+		owner = gcpOwners[strings.Join(words, "/")]
 	}
 	p.Keys = append(p.Keys, "gcp:"+last)
+	// A derived API comes last, so that a custom entry for the collection keeps
+	// winning over the built-in one, as it did before the API was derived.
+	if owner != "" && owner != api {
+		p.Keys = append(p.Keys, "gcp:"+owner+":"+last)
+	}
 	p.Meta["name"] = p.Name
 	return p, true
 }

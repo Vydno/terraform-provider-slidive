@@ -148,9 +148,9 @@ func identityAttrs(isGroup bool) map[string]schema.Attribute {
 		"ref": schema.StringAttribute{Optional: true, Description: "Identifier of the real resource: AWS ARN or EC2 id, Azure resource ID, " +
 			"GCP id/self_link (e.g. aws_db_instance.x.arn, azurerm_subnet.x.id). Used to derive kind/cloud/service/title and meta (region, account, ...)."},
 		"type": schema.StringAttribute{Optional: true, Description: "Terraform resource type (e.g. \"cloudflare_zone\", \"kubernetes_deployment_v1\") or " +
-			"any custom type from your catalog. Needed where ids are opaque (Cloudflare, Kubernetes); takes precedence over ref."},
+			"any custom type from your catalog. Needed where ids are opaque (Cloudflare, Kubernetes). Each of kind, cloud and service that its catalog entry gives takes precedence over ref, unless the entry matches the type only by a key that ends in *: then an exact entry for ref goes first. Title and meta still come from ref."},
 		"kind":    schema.StringAttribute{Optional: true, Computed: true, Description: kindDoc + ": " + strings.Join(kinds, " | ") + ". Derived from the catalog when omitted."},
-		"cloud":   schema.StringAttribute{Optional: true, Computed: true, Description: "aws | azure | gcp | cloudflare | k8s | any custom value. Derived when omitted."},
+		"cloud":   schema.StringAttribute{Optional: true, Computed: true, Description: "aws | azure | gcp | cloudflare | k8s | any custom value. Derived from the catalog when omitted, else from ref."},
 		"service": schema.StringAttribute{Optional: true, Computed: true, Description: "Display label of the concrete service (\"RDS\", \"VNet\"). Derived when omitted."},
 		"title":   schema.StringAttribute{Optional: true, Computed: true, Description: "Defaults to the resource name parsed from ref, else the id."},
 	}
@@ -167,9 +167,11 @@ func resolveIdentity(h *catalogHolder, what, id string, ref, tfType, kind, cloud
 	refS, typeS := ref.ValueString(), tfType.ValueString()
 	var r Resolved
 	if refS != "" || typeS != "" {
-		cat, err := h.catalog()
+		// The catalog gives only kind, cloud and service; title and meta are
+		// parsed from ref. A block that sets all three does not depend on it.
+		cat, err := h.catalog(out.Kind == "" || out.Cloud == "" || out.Service == "")
 		if err != nil {
-			diags.AddError("Slidive catalog is invalid", err.Error())
+			diags.AddError("Slidive catalog is not available", err.Error())
 			return out
 		}
 		r = cat.Resolve(refS, typeS)
@@ -189,11 +191,12 @@ func resolveIdentity(h *catalogHolder, what, id string, ref, tfType, kind, cloud
 				field = "group_kind"
 			}
 			detail := fmt.Sprintf("No catalog entry gives a %s for %s %q, so it is drawn as \"generic\". "+
-				"Set kind explicitly, or add an entry to the provider's catalog matching one of: %s.",
+				"Set type to a Terraform resource type that the catalog knows, or set kind, cloud and service directly, "+
+				"or add an entry to the provider's catalog matching one of: %s.",
 				field, what, id, strings.Join(r.Keys, ", "))
 			if len(r.Keys) == 0 {
 				detail = fmt.Sprintf("ref %q of %s %q is not a recognised AWS ARN/EC2 id, Azure resource ID or GCP id. "+
-					"Set type (the terraform resource type) or kind explicitly.", refS, what, id)
+					"Set type to a Terraform resource type that the catalog knows, or set kind, cloud and service directly.", refS, what, id)
 			}
 			diags.AddWarning("Unrecognised resource in "+what+" "+id, detail)
 		}

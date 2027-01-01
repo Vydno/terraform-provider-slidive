@@ -50,7 +50,7 @@ examples: build tfrc
 	cp examples/provider/*.tf $$tmp/provider/; \
 	cp examples/data-sources/terraform.tf $$tmp/data-sources/; \
 	for f in examples/data-sources/*/data-source.tf; do cp $$f $$tmp/data-sources/$$(basename $$(dirname $$f)).tf; done; \
-	cp examples/floodwatch/*.tf examples/floodwatch/catalog.json $$tmp/floodwatch/; \
+	cp examples/floodwatch/*.tf $$tmp/floodwatch/; \
 	cp examples/playcount/*.tf examples/playcount/deprecated.css $$tmp/playcount/; \
 	for d in provider data-sources floodwatch playcount; do \
 	  (cd $$tmp/$$d && $(TF) init -input=false >/dev/null && $(TF) validate && $(TF) apply -auto-approve -input=false && test -s site/index.html); \
