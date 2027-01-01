@@ -65,7 +65,8 @@ in Azure.
 
 - AWS ARNs, and short EC2 ids such as `vpc-…`, `subnet-…`, `igw-…`, `nat-…`, `i-…`, `sg-…`;
 - Azure resource IDs;
-- GCP `projects/…` paths and self links.
+- GCP ids (`projects/…` and `locations/…` paths) and self links. Some ids do not say which
+  service they belong to; see [GCP ids](#gcp-ids).
 
 What the identifier contains goes into `meta`: the region, the account, subscription or
 project, the resource name. The name is also the default `title`. A short EC2 id contains
@@ -73,29 +74,57 @@ nothing but itself, so there the title is the id unless you set one. Values you 
 `meta` win over the parsed ones.
 
 **`type`** is a Terraform resource type, or a type of your own. Use it where ids are
-opaque (Cloudflare, Kubernetes) or where there is no resource to refer to. When both
-are set, the entry for `type` is looked up first and `ref` fills in what is missing.
-`cloud` is different: a recognised `ref` always decides it, unless you set `cloud` yourself.
+opaque (Cloudflare, Kubernetes), where several services share one form of id (some GCP
+ids) or where there is no resource to refer to.
 
-For each field, the order is:
+You can set both. `title` and `meta` then still come from `ref`. For `kind`, `service` and
+`cloud`, each on its own, the first of these that gives a value wins:
 
 1. the value you set;
-2. the catalog;
-3. for `kind` only, `generic`, with a warning that names the keys to add to the catalog:
+2. the catalog entry for exactly this `type`;
+3. the catalog entries for the `ref`, the most specific key first: a subnet before its network;
+4. a catalog entry whose key ends in `*`, for `type` and then for `ref`;
+5. for `cloud` only, the `ref` itself.
+
+So when `type` and `ref` name different clouds, each field that the exact entry for `type`
+gives comes from it, `cloud` included: a `kubernetes_deployment_v1` whose `ref` is an EKS
+cluster shows `k8s` and "Deployment". A `kubernetes_config_map` with the same `ref` shows
+`aws` and "EKS", because only the pattern `type:kubernetes_*` matches its type.
+
+When nothing gives a `kind`, it is `generic`, with a warning that says what to set:
 
 ```text
 Warning: Unrecognised resource in slidive_component b
 
 No catalog entry gives a kind for slidive_component "b", so it is drawn as
-"generic". Set kind explicitly, or add an entry to the provider's catalog
-matching one of: type:datadog_monitor.
+"generic". Set type to a Terraform resource type that the catalog knows, or
+set kind, cloud and service directly, or add an entry to the provider's
+catalog matching one of: type:datadog_monitor.
 ```
 
 A block with neither `ref` nor `type` nor `kind` is `generic` without a warning.
 
+### GCP ids
+
+The `id` of a GCP resource has no service name in it, only collections such as `clusters`.
+Where the collections and the place tell the services apart, the id is enough:
+`projects/p/datasets/d/tables/t` is a BigQuery table, and `projects/p/regions/r/clusters/c`
+is a Dataproc cluster. Other forms are shared by several services. A block with only such a
+`ref` keeps its title, `meta` and the `gcp` badge, but is `generic`, with the warning above,
+until you set `type`:
+
+| `ref` | Shared by, for example | `type` to set |
+|---|---|---|
+| `projects/p/locations/l/clusters/c` | GKE, AlloyDB, Managed Kafka | `google_container_cluster` for GKE |
+| `projects/p/locations/l/services/s` | Cloud Run v2, Dataproc Metastore | `google_cloud_run_v2_service` for Cloud Run |
+| `projects/p/instances/i` | Spanner, Bigtable, Cloud SQL | `google_bigtable_instance` for Bigtable |
+
+The host of a self link names the service, so `ref = google_container_cluster.main.self_link`
+shows GKE without a `type`.
+
 ## The built-in catalog
 
-The provider ships with about 100 entries for AWS, Azure, GCP, Cloudflare and
+The provider ships with about 150 entries for AWS, Azure, GCP, Cloudflare and
 Kubernetes (including `helm_release`). For any other resource type of these five it
 still knows the cloud, and warns that it has no `kind`.
 
@@ -168,26 +197,66 @@ the example, `type:datadog_*` gives only the cloud.
 
 ### How entries combine
 
-- Your entries are checked before the built-in ones.
+- For the same key, your entry is checked before the built-in one.
+- A more specific key goes first, no matter who wrote it. Your `aws:rds` does not relabel a
+  database instance, because the built-in catalog has `aws:rds:db`. Use the exact key,
+  `aws:rds:db`, to change it.
 - Fields are merged one by one. The "Kafka (MSK)" entry replaces only the label; `kind`
   and `cloud` still come from the built-in entry for MSK.
 - An exact key always beats a pattern. Your `type:aws_*` does not override the built-in
   entry for `type:aws_db_instance`.
-- A `type:` key beats a key taken from `ref`. To change the label for blocks declared
+- An exact `type:` key beats a key taken from `ref`. To change the label for blocks declared
   either way, list both keys in `match`, as the MSK entry does.
-- `cloud` in an entry has no effect on elements identified by `ref`, because the `ref`
-  has already decided the cloud.
+- `cloud` in an entry works like the other fields: it wins over the cloud that `ref`
+  contains. An entry with only `match` and `cloud` changes the badge and keeps the built-in
+  label and kind.
+- `gcp:clusters` matches every bare id that ends in `clusters/…`, whichever service it
+  belongs to. For the shared forms no built-in entry adds a kind, so give yours a `kind`
+  or `group_kind` as well as a `service`.
+
+### The catalog must be known during plan
+
+Build the catalog from literals, variables or `file()`. If it uses an attribute that is known
+only after apply, every block and group that needs it during `plan` is refused:
+
+```text
+Error: Slidive catalog is not available
+```
+
+A block or group needs the catalog when it has a `ref` or `type` and leaves at least one of
+`kind`, `cloud` and `service` unset. One that sets all three is not affected.
+
+If the catalog has to use such an attribute, there are two ways:
+
+- add `depends_on` with that resource to the block or group. Terraform then reads it during
+  `apply` whenever the resource has changes, and the site is unknown during `plan`, so
+  [list the file names](publishing.md#why-the-file-names-are-listed);
+- apply that resource first, with `-target`.
+
+`terraform destroy` can stop with the same error when the resource has a pending change or is
+gone from the state. Run it with `-refresh=false`.
 
 ### Errors
 
-A mistake in the catalog stops the plan. The message has the number of the entry,
-counted from 0:
+Mistakes in the catalog stop the plan. All of them are reported together, each with the
+number of its entry, counted from 0:
 
 ```text
 Error: Invalid slidive catalog
 
+catalog entry 0: unknown field "servise", did you mean "service"? The fields
+of an entry are match, cloud, service, kind, group_kind
+catalog entry 1: match "cloudflare:zone" can never apply: it does not start
+with type:, aws:, azure: or gcp:. A key must look like type:<resource type>,
+aws:<service>[:<resource type>], azure:<namespace>/<type>[/<child type>] or
+gcp:[<api>:]<collection>
 catalog entry 1: kind "nope" must be one of: service, function, database, …
 ```
+
+- An unknown field is an error, so an entry cannot carry a comment in a field of its own.
+- A key that no `type` and no `ref` can ever give is an error too: a wrong prefix, a `*`
+  before the end, or too many parts, as in `aws:rds:db:orders`. Only the form is checked, not
+  whether the cloud has such a service.
 
 Invalid JSON is reported as `catalog must be a JSON array of {match, cloud, service,
 kind, group_kind} objects`, followed by the parser's message.

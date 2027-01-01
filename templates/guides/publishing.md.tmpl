@@ -44,8 +44,8 @@ content works the same way.
 
 `for_each = data.slidive_bundle.site.files` is shorter, and it works as long as the whole
 diagram is known during `plan`. It is not known when a `ref` or `meta` refers to a resource
-that has yet to be created, for example on the first apply of a new stack. Terraform then
-stops with:
+that has yet to be created, for example on the first apply of a new stack, or when a block
+has `depends_on` with a resource that is about to change. Terraform then stops with:
 
 ```text
 Error: Invalid for_each argument

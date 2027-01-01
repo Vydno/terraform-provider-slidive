@@ -26,9 +26,10 @@ Each data source returns a `spec` attribute that you pass on, e.g.
 
 Set `ref` to a real resource ARN or id (for example `aws_db_instance.orders.arn`)
 and the provider derives the block's kind, cloud, service, title and facts such as
-region and account. When there is no id, `type` (a Terraform resource type) does
-the same. The built-in catalog covers AWS, Azure, GCP, Cloudflare and
-Kubernetes; the provider's `catalog` argument adds your own types.
+region and account. When there is no id, or the id does not say which service it
+belongs to, set `type` (a Terraform resource type). The built-in catalog covers AWS,
+Azure, GCP, Cloudflare and Kubernetes; the provider's `catalog` argument adds your own
+types.
 
 ## Guides
 

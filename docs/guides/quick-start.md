@@ -180,9 +180,10 @@ expected the .spec of a slidive_component, got the .spec of a slidive_relation
 ## Where blocks stand
 
 Without `x` and `y`, as above, blocks are placed on a grid automatically, in the
-order in which the layout lists them. To choose the cells, set `x` (column) and `y`
-(row) on every block of the slide; do not mix placed and unplaced blocks on one slide.
-Slides with groups always need both. See [Groups](groups.md#placing-blocks).
+order in which the layout lists them. To choose a cell, set `x` (column) and `y` (row).
+You can do that for some blocks only: they keep their cells, a block with just one of the
+two takes the first free cell of that column or row, and the rest fill the free cells row by
+row. On a slide with groups every block needs both. See [Groups](groups.md#placing-blocks).
 
 ## Next steps
 
