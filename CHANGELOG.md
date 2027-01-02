@@ -22,6 +22,7 @@ BUG FIXES:
 ENHANCEMENTS:
 
 * Releases carry `slidive-demo_<version>.zip`: the viewer and the built examples with their source, for serving the demo on a website without Terraform.
+* The `shop` example has ten slides on four levels instead of two slides: the edge, the storefront, the Orders API down to one payment, the event bus, fulfilment, the database and its copies, and delivery. Every block and zone says why it is there, and blocks link to the slide where the same thing is drawn in full.
 
 ## 0.1.0 (Unreleased)
 
