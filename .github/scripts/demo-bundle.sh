@@ -104,6 +104,8 @@ for id in "${EXAMPLES[@]}"; do
 	generic=$(jq -r '[.. | objects | select(.kind? == "generic") | .id] | join(", ")' "$example/site/spec.json")
 	[[ -z $generic ]] || die "$id draws these blocks as generic, set their type: $generic"
 
+	.github/scripts/check-example.sh "$example/site/spec.json" || die "$id has blocks, zones, slides or arrows without text"
+
 	jq -e --arg id "$id" '
 		{id: $id, title: .title, description: .root.description, entry: .root.id}
 		| if all(.[]; type == "string" and . != "" and (contains("\n") | not)) then .

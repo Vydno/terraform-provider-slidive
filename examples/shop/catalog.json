@@ -1,5 +1,7 @@
 [
   {"match": ["type:acme_go_package"],  "service": "Go package",  "kind": "service"},
   {"match": ["type:acme_grpc_client"], "service": "gRPC client", "kind": "external"},
+  {"match": ["type:acme_ts_module"],   "service": "TS module",   "kind": "service"},
+  {"match": ["type:acme_kafka_topic"], "service": "Kafka topic", "kind": "queue"},
   {"match": ["aws:kafka:cluster", "type:aws_msk_cluster"], "service": "Kafka (MSK)"}
 ]

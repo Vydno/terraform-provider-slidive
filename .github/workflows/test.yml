@@ -141,6 +141,7 @@ jobs:
           persist-credentials: false
       - run: shellcheck .github/scripts/*.sh
       - run: .github/scripts/release_test.sh
+      - run: .github/scripts/check-example_test.sh
 
   # The workflows themselves: syntax, expressions, the shell in run: blocks
   # (actionlint) and security issues such as template injection (zizmor).

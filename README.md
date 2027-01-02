@@ -16,8 +16,8 @@ the camera flies into it and shows the next level of detail.
 </a>
 
 ```
-examples/shop/main.tf ──terraform──▶ provider (data sources) ──▶ files map ──local_file──▶ examples/shop/site/
-                                                                     (or aws_s3_object)
+examples/shop/*.tf ──terraform──▶ provider (data sources) ──▶ files map ──local_file──▶ examples/shop/site/
+                                                                  (or aws_s3_object)
 ```
 
 - **The diagram stays close to the code.** A block can take its type, title, region and
@@ -91,7 +91,7 @@ main.go, internal/provider/   the provider (terraform-plugin-framework, data sou
 viewer/                       the viewer, embedded in the binary with go:embed
 templates/, examples/         the docs index and guide templates; an example for every data source and guide
 docs/                         generated docs for the Terraform Registry (committed)
-examples/shop/                the full demo (`make demo`)
+examples/shop/                an online shop on AWS, four levels deep (`make demo`)
 examples/floodwatch/          a multi-cloud demo (`make demo EXAMPLE=floodwatch`)
 examples/playcount/           a migration told with styles (`make demo EXAMPLE=playcount`)
 tools/                        tfplugindocs and copywrite (a separate go.mod)
@@ -100,8 +100,10 @@ tools/                        tfplugindocs and copywrite (a separate go.mod)
 - `make generate` formats `examples/` and regenerates `docs/` from the provider schema,
   `templates/` and `examples/`. Run it after changing attribute descriptions or examples,
   and commit `docs/`: CI checks that it matches.
-- `make examples` runs `terraform apply` on the docs examples, `examples/floodwatch` and
-  `examples/playcount` with the local build; CI does the same for Terraform 1.13–1.15.
+- `make examples` runs `terraform apply` on the docs examples, `examples/shop`,
+  `examples/floodwatch` and `examples/playcount` with the local build; CI does the same for
+  Terraform 1.13–1.15. In the last three, every slide, block and zone needs a description and
+  every arrow a label: `.github/scripts/check-example.sh` counts them and fails on a gap.
 - `make demo-bundle` builds the demo bundle (see below) into `dist/demo/` with the local build.
 - `make lint` = `golangci-lint run` (config in `.golangci.yml`).
 - Every colour of the viewer is a CSS custom property of the `:root` block in
