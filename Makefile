@@ -42,19 +42,23 @@ lint:
 generate:
 	cd tools && go generate ./...
 
-# Applies the documentation examples, examples/floodwatch and examples/playcount
-# with the local build, the same way CI does, in a fresh temporary directory.
+# Applies the documentation examples and the three demos (shop, floodwatch,
+# playcount) with the local build, the same way CI does, in a fresh temporary
+# directory. In the demos every block, zone and slide must have a description and
+# every arrow a label (.github/scripts/check-example.sh).
 examples: build tfrc
 	@set -e; tmp=$$(mktemp -d); echo "examples in $$tmp"; \
-	mkdir -p $$tmp/provider $$tmp/data-sources $$tmp/floodwatch $$tmp/playcount; \
+	mkdir -p $$tmp/provider $$tmp/data-sources $$tmp/shop $$tmp/floodwatch $$tmp/playcount; \
 	cp examples/provider/*.tf $$tmp/provider/; \
 	cp examples/data-sources/terraform.tf $$tmp/data-sources/; \
 	for f in examples/data-sources/*/data-source.tf; do cp $$f $$tmp/data-sources/$$(basename $$(dirname $$f)).tf; done; \
+	cp examples/shop/*.tf examples/shop/catalog.json $$tmp/shop/; \
 	cp examples/floodwatch/*.tf $$tmp/floodwatch/; \
 	cp examples/playcount/*.tf examples/playcount/deprecated.css $$tmp/playcount/; \
-	for d in provider data-sources floodwatch playcount; do \
+	for d in provider data-sources shop floodwatch playcount; do \
 	  (cd $$tmp/$$d && $(TF) init -input=false >/dev/null && $(TF) validate && $(TF) apply -auto-approve -input=false && test -s site/index.html); \
-	done
+	done; \
+	.github/scripts/check-example.sh $$tmp/shop/site/spec.json $$tmp/floodwatch/site/spec.json $$tmp/playcount/site/spec.json
 
 # The archive that a release attaches for websites, built with the local provider:
 # dist/demo/slidive-demo_$(VERSION).zip.
